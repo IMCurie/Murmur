@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"parts":[{"text":"Go 1.27.5 is the latest release."}],"role":"model"},"finishReason":"STOP","index":0,"groundingMetadata":{"webSearchQueries":["go latest release"],"groundingChunks":[{"web":{"uri":"https://go.dev/dl/","title":"All releases - Go"}},{"web":{"uri":"https://go.dev/doc/devel/release","title":"Release History - Go"}}]}}],"usageMetadata":{"promptTokenCount":21,"candidatesTokenCount":12,"totalTokenCount":33}}
+

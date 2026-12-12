@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-ms1","object":"chat.completion.chunk","created":1734000000,"model":"deepseek-chat","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_chat_ms1","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Tokyo\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-ms1","object":"chat.completion.chunk","created":1734000000,"model":"deepseek-chat","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-ms1","object":"chat.completion.chunk","created":1734000000,"model":"deepseek-chat","choices":[],"usage":{"prompt_tokens":24,"completion_tokens":12,"total_tokens":36}}
+
+data: [DONE]
+

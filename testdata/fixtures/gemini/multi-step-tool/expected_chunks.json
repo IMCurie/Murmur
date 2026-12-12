@@ -1,0 +1,8 @@
+[
+  { "type": "tool-input-start", "toolCallId": "call_gem_ms1", "toolName": "get_weather" },
+  { "type": "tool-input-available", "toolCallId": "call_gem_ms1", "toolName": "get_weather", "input": { "city": "Tokyo" } },
+  { "type": "tool-output-available", "toolCallId": "call_gem_ms1", "output": { "tempC": 18, "condition": "sunny" } },
+  { "type": "text-start", "id": "text_0" },
+  { "type": "text-delta", "id": "text_0", "delta": "Tokyo is 18°C and sunny." },
+  { "type": "text-end", "id": "text_0" }
+]

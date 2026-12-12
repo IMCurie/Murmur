@@ -1,0 +1,17 @@
+[
+  { "type": "reasoning-start", "id": "rs_01" },
+  { "type": "reasoning-delta", "id": "rs_01", "delta": "Multiply 17 by 23." },
+  {
+    "type": "reasoning-end",
+    "id": "rs_01",
+    "providerMetadata": {
+      "openai": {
+        "encryptedContent": "gAAAAABencryptedReasoningBlob",
+        "itemId": "rs_01"
+      }
+    }
+  },
+  { "type": "text-start", "id": "msg_02" },
+  { "type": "text-delta", "id": "msg_02", "delta": "391" },
+  { "type": "text-end", "id": "msg_02" }
+]

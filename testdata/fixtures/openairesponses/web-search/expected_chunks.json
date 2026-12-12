@@ -1,0 +1,35 @@
+[
+  {
+    "type": "tool-input-start",
+    "toolCallId": "ws_01",
+    "toolName": "web_search",
+    "providerExecuted": true
+  },
+  {
+    "type": "tool-input-available",
+    "toolCallId": "ws_01",
+    "toolName": "web_search",
+    "input": { "query": "go latest release" },
+    "providerExecuted": true
+  },
+  {
+    "type": "tool-output-available",
+    "toolCallId": "ws_01",
+    "output": { "sources": ["https://go.dev/dl/"], "status": "completed" },
+    "providerExecuted": true
+  },
+  {
+    "type": "source-url",
+    "sourceId": "src_1",
+    "url": "https://go.dev/dl/"
+  },
+  { "type": "text-start", "id": "msg_ws" },
+  { "type": "text-delta", "id": "msg_ws", "delta": "Go 1.27.5 is the latest release." },
+  {
+    "type": "source-url",
+    "sourceId": "src_2",
+    "url": "https://go.dev/doc/devel/release",
+    "title": "Go Release History"
+  },
+  { "type": "text-end", "id": "msg_ws" }
+]

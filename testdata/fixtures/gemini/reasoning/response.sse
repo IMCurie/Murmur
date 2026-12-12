@@ -1,0 +1,4 @@
+data: {"candidates":[{"content":{"parts":[{"text":"Multiply 17 by 23.","thought":true,"thoughtSignature":"Z2VtaW5pLXNpZy1ieXRlcw=="}],"role":"model"},"index":0}]}
+
+data: {"candidates":[{"content":{"parts":[{"text":"391"}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":19,"candidatesTokenCount":6,"thoughtsTokenCount":24,"totalTokenCount":49}}
+

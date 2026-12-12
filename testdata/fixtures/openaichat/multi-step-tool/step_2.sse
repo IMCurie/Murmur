@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-ms2","object":"chat.completion.chunk","created":1734000000,"model":"deepseek-chat","choices":[{"index":0,"delta":{"role":"assistant","content":"Tokyo is 18°C and sunny."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-ms2","object":"chat.completion.chunk","created":1734000000,"model":"deepseek-chat","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"chatcmpl-ms2","object":"chat.completion.chunk","created":1734000000,"model":"deepseek-chat","choices":[],"usage":{"prompt_tokens":55,"completion_tokens":9,"total_tokens":64}}
+
+data: [DONE]
+

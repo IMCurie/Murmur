@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"parts":[{"functionCall":{"id":"call_gem_1","name":"get_weather","args":{"city":"Tokyo"}},"thoughtSignature":"ZmMtc2lnLWJ5dGVz"}],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":25,"candidatesTokenCount":10,"totalTokenCount":35}}
+

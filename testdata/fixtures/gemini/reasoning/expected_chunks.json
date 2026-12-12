@@ -1,0 +1,16 @@
+[
+  { "type": "reasoning-start", "id": "reasoning_0" },
+  { "type": "reasoning-delta", "id": "reasoning_0", "delta": "Multiply 17 by 23." },
+  {
+    "type": "reasoning-end",
+    "id": "reasoning_0",
+    "providerMetadata": {
+      "google": {
+        "thoughtSignature": "Z2VtaW5pLXNpZy1ieXRlcw=="
+      }
+    }
+  },
+  { "type": "text-start", "id": "text_0" },
+  { "type": "text-delta", "id": "text_0", "delta": "391" },
+  { "type": "text-end", "id": "text_0" }
+]
