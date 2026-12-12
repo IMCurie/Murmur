@@ -1,0 +1,15 @@
+[
+  {
+    "type": "tool-input-start",
+    "toolCallId": "call_gem_1",
+    "toolName": "get_weather",
+    "providerMetadata": { "google": { "thoughtSignature": "ZmMtc2lnLWJ5dGVz" } }
+  },
+  {
+    "type": "tool-input-available",
+    "toolCallId": "call_gem_1",
+    "toolName": "get_weather",
+    "input": { "city": "Tokyo" },
+    "providerMetadata": { "google": { "thoughtSignature": "ZmMtc2lnLWJ5dGVz" } }
+  }
+]

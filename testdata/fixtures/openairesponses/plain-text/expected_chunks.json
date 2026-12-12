@@ -1,0 +1,6 @@
+[
+  { "type": "text-start", "id": "msg_01" },
+  { "type": "text-delta", "id": "msg_01", "delta": "Hello " },
+  { "type": "text-delta", "id": "msg_01", "delta": "from OpenAI!" },
+  { "type": "text-end", "id": "msg_01" }
+]

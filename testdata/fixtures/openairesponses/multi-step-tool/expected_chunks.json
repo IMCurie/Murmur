@@ -1,0 +1,9 @@
+[
+  { "type": "tool-input-start", "toolCallId": "call_ms_1", "toolName": "get_weather" },
+  { "type": "tool-input-delta", "toolCallId": "call_ms_1", "inputTextDelta": "{\"city\":\"Tokyo\"}" },
+  { "type": "tool-input-available", "toolCallId": "call_ms_1", "toolName": "get_weather", "input": { "city": "Tokyo" } },
+  { "type": "tool-output-available", "toolCallId": "call_ms_1", "output": { "tempC": 18, "condition": "sunny" } },
+  { "type": "text-start", "id": "msg_ms2" },
+  { "type": "text-delta", "id": "msg_ms2", "delta": "Tokyo is 18°C and sunny." },
+  { "type": "text-end", "id": "msg_ms2" }
+]

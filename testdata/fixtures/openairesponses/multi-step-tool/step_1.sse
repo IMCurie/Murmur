@@ -1,0 +1,18 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_ms1","object":"response","status":"in_progress","output":[]}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"fc_ms1","type":"function_call","call_id":"call_ms_1","name":"get_weather","arguments":"","status":"in_progress"}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":2,"item_id":"fc_ms1","output_index":0,"delta":"{\"city\":\"Tokyo\"}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","sequence_number":3,"item_id":"fc_ms1","output_index":0,"arguments":"{\"city\":\"Tokyo\"}"}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","sequence_number":4,"output_index":0,"item":{"id":"fc_ms1","type":"function_call","call_id":"call_ms_1","name":"get_weather","arguments":"{\"city\":\"Tokyo\"}","status":"completed"}}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":5,"response":{"id":"resp_ms1","object":"response","status":"completed","usage":{"input_tokens":31,"output_tokens":12,"total_tokens":43}}}
+

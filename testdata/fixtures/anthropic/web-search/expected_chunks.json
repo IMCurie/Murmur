@@ -1,0 +1,56 @@
+[
+  {
+    "type": "tool-input-start",
+    "toolCallId": "srvtoolu_01abc",
+    "toolName": "web_search",
+    "providerExecuted": true
+  },
+  {
+    "type": "tool-input-delta",
+    "toolCallId": "srvtoolu_01abc",
+    "inputTextDelta": "{\"query\":"
+  },
+  {
+    "type": "tool-input-delta",
+    "toolCallId": "srvtoolu_01abc",
+    "inputTextDelta": "\"go latest release\"}"
+  },
+  {
+    "type": "tool-input-available",
+    "toolCallId": "srvtoolu_01abc",
+    "toolName": "web_search",
+    "input": { "query": "go latest release" },
+    "providerExecuted": true
+  },
+  {
+    "type": "tool-output-available",
+    "toolCallId": "srvtoolu_01abc",
+    "output": [
+      {
+        "pageAge": "2026-12-01",
+        "title": "All releases - Go",
+        "url": "https://go.dev/dl/"
+      }
+    ],
+    "providerExecuted": true
+  },
+  {
+    "type": "source-url",
+    "sourceId": "src_1",
+    "url": "https://go.dev/dl/",
+    "title": "All releases - Go"
+  },
+  { "type": "text-start", "id": "text_2" },
+  {
+    "type": "source-url",
+    "sourceId": "src_2",
+    "url": "https://go.dev/doc/devel/release",
+    "title": "Release History - Go"
+  },
+  {
+    "type": "text-delta",
+    "id": "text_2",
+    "delta": "The latest Go release is 1.27.5."
+  },
+  { "type": "text-end", "id": "text_2" }
+]

@@ -1,0 +1,5 @@
+[
+  { "type": "text-start", "id": "msg_img" },
+  { "type": "text-delta", "id": "msg_img", "delta": "A white pixel." },
+  { "type": "text-end", "id": "msg_img" }
+]

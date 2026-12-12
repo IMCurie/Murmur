@@ -1,0 +1,6 @@
+[
+  { "type": "tool-input-start", "toolCallId": "toolu_01tokyo", "toolName": "get_weather" },
+  { "type": "tool-input-delta", "toolCallId": "toolu_01tokyo", "inputTextDelta": "{\"city\":" },
+  { "type": "tool-input-delta", "toolCallId": "toolu_01tokyo", "inputTextDelta": "\"Tokyo\"}" },
+  { "type": "tool-input-available", "toolCallId": "toolu_01tokyo", "toolName": "get_weather", "input": { "city": "Tokyo" } }
+]
