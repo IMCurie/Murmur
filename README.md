@@ -1,31 +1,5 @@
 # ai-chatbot
 
-A minimal, multi‑provider AI chat app built with Next.js 15 and React 19. It supports streaming responses, web search, MCP and other features.
+> Rewrite in progress: migrating from Next.js to a native macOS desktop AI chat client built with Go, MyGo, and React 19.
 
-## Tech Stack
-
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-- Radix UI
-- Zustand
-- Vercel AI SDK (ai)
-- OpenAI / Anthropic / Google / OpenRouter / xAI
-- react-markdown + Shiki
-
-## Roadmap
-
-- [x] Basic chat
-- [x] Markdown rendering
-- [x] Model selection
-- [x] New chat
-- [x] Custom API key
-- [x] Deploy
-- [x] Web Search
-- [x] MCP
-- [ ] Reasoning
-- [ ] Multimodal
-- [ ] Auth
-- [ ] Persistent storage
-- [ ] Optimization
+See [docs/rewrite-prd.md](docs/rewrite-prd.md) and [docs/design.md](docs/design.md) for the architecture and roadmap.
