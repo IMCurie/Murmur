@@ -1,44 +1,26 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Go
+/chatbot
+*.test
+*.out
+coverage.txt
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
+# MyGo
+.mygo/
+build/
 
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+# Frontend (Vite + pnpm)
+web/dist/
+web/node_modules/
+node_modules/
+*.tsbuildinfo
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# Environment & secrets
 .env*
 
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# cursor
+# Editor & OS
+.DS_Store
 .cursor
+.idea/
+.vscode/
+*.swp

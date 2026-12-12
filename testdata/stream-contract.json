@@ -1,0 +1,268 @@
+{
+  "scenarios": [
+    {
+      "name": "multi-step reasoning, tool approval, sources, file, artifact upsert, and text",
+      "messageId": "msg-contract-1",
+      "chunks": [
+        { "type": "start", "messageId": "msg-contract-1" },
+        { "type": "start-step" },
+        { "type": "reasoning-start", "id": "r1" },
+        { "type": "reasoning-delta", "id": "r1", "delta": "Let me check " },
+        { "type": "reasoning-delta", "id": "r1", "delta": "the weather." },
+        {
+          "type": "reasoning-end",
+          "id": "r1",
+          "providerMetadata": { "anthropic": { "signature": "sig_123" } }
+        },
+        {
+          "type": "tool-input-start",
+          "toolCallId": "call_weather_1",
+          "toolName": "get_weather"
+        },
+        {
+          "type": "tool-input-delta",
+          "toolCallId": "call_weather_1",
+          "inputTextDelta": "{\"city\":"
+        },
+        {
+          "type": "tool-input-delta",
+          "toolCallId": "call_weather_1",
+          "inputTextDelta": "\"Tokyo\"}"
+        },
+        {
+          "type": "tool-input-available",
+          "toolCallId": "call_weather_1",
+          "toolName": "get_weather",
+          "input": { "city": "Tokyo" }
+        },
+        {
+          "type": "tool-approval-request",
+          "approvalId": "appr_1",
+          "toolCallId": "call_weather_1"
+        },
+        {
+          "type": "tool-approval-response",
+          "approvalId": "appr_1",
+          "approved": true,
+          "reason": "allowed by user"
+        },
+        {
+          "type": "tool-output-available",
+          "toolCallId": "call_weather_1",
+          "output": { "tempC": 18, "condition": "sunny" }
+        },
+        { "type": "finish-step" },
+        { "type": "start-step" },
+        {
+          "type": "source-url",
+          "sourceId": "src_1",
+          "url": "https://weather.example.com/tokyo",
+          "title": "Tokyo Weather"
+        },
+        {
+          "type": "file",
+          "url": "attachment://abc123",
+          "mediaType": "image/png"
+        },
+        {
+          "type": "data-artifact",
+          "id": "art_weather",
+          "data": {
+            "artifactId": "art_weather",
+            "version": 1,
+            "title": "Weather Card",
+            "kind": "html"
+          }
+        },
+        {
+          "type": "data-artifact",
+          "id": "art_weather",
+          "data": {
+            "artifactId": "art_weather",
+            "version": 2,
+            "title": "Weather Card v2",
+            "kind": "html"
+          }
+        },
+        { "type": "text-start", "id": "t1" },
+        { "type": "text-delta", "id": "t1", "delta": "Tokyo is " },
+        { "type": "text-delta", "id": "t1", "delta": "18°C and sunny." },
+        { "type": "text-end", "id": "t1" },
+        { "type": "finish-step" },
+        { "type": "finish", "finishReason": "stop" }
+      ],
+      "expectedParts": [
+        { "type": "step-start" },
+        {
+          "type": "reasoning",
+          "id": "r1",
+          "text": "Let me check the weather.",
+          "state": "done",
+          "providerMetadata": { "anthropic": { "signature": "sig_123" } }
+        },
+        {
+          "type": "tool-get_weather",
+          "toolCallId": "call_weather_1",
+          "state": "output-available",
+          "input": { "city": "Tokyo" },
+          "output": { "tempC": 18, "condition": "sunny" },
+          "approval": {
+            "id": "appr_1",
+            "approved": true,
+            "reason": "allowed by user"
+          }
+        },
+        { "type": "step-start" },
+        {
+          "type": "source-url",
+          "sourceId": "src_1",
+          "url": "https://weather.example.com/tokyo",
+          "title": "Tokyo Weather"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/png",
+          "url": "attachment://abc123"
+        },
+        {
+          "type": "data-artifact",
+          "id": "art_weather",
+          "data": {
+            "artifactId": "art_weather",
+            "version": 2,
+            "title": "Weather Card v2",
+            "kind": "html"
+          }
+        },
+        {
+          "type": "text",
+          "text": "Tokyo is 18°C and sunny.",
+          "state": "done"
+        }
+      ]
+    },
+    {
+      "name": "tool errors, denied approval, provider-executed search, dynamic tool, and transient artifact",
+      "messageId": "msg-contract-2",
+      "chunks": [
+        { "type": "start", "messageId": "msg-contract-2" },
+        { "type": "start-step" },
+        {
+          "type": "tool-input-error",
+          "toolCallId": "call_bad_input",
+          "toolName": "run_command",
+          "input": { "cmd": 42 },
+          "errorText": "cmd must be string"
+        },
+        {
+          "type": "tool-input-available",
+          "toolCallId": "call_err",
+          "toolName": "web_fetch",
+          "input": { "url": "https://down.example.com" }
+        },
+        {
+          "type": "tool-output-error",
+          "toolCallId": "call_err",
+          "errorText": "timeout"
+        },
+        {
+          "type": "tool-input-available",
+          "toolCallId": "call_deny",
+          "toolName": "run_command",
+          "input": { "cmd": "rm -rf /tmp/x" }
+        },
+        {
+          "type": "tool-approval-request",
+          "approvalId": "appr_deny",
+          "toolCallId": "call_deny"
+        },
+        {
+          "type": "tool-approval-response",
+          "approvalId": "appr_deny",
+          "approved": false,
+          "reason": "declined"
+        },
+        {
+          "type": "tool-output-denied",
+          "toolCallId": "call_deny"
+        },
+        {
+          "type": "tool-input-available",
+          "toolCallId": "call_native",
+          "toolName": "web_search",
+          "input": { "query": "ai sdk 7" },
+          "providerExecuted": true
+        },
+        {
+          "type": "tool-output-available",
+          "toolCallId": "call_native",
+          "output": { "results": 3 },
+          "providerExecuted": true
+        },
+        {
+          "type": "tool-input-available",
+          "toolCallId": "call_dyn",
+          "toolName": "mcp__fs__list",
+          "input": { "dir": "." },
+          "dynamic": true
+        },
+        {
+          "type": "data-artifact",
+          "id": "transient_preview",
+          "transient": true,
+          "data": {
+            "artifactId": "transient_preview",
+            "version": 1,
+            "title": "Ignored",
+            "kind": "markdown"
+          }
+        },
+        { "type": "finish-step" },
+        { "type": "finish", "finishReason": "stop" }
+      ],
+      "expectedParts": [
+        { "type": "step-start" },
+        {
+          "type": "tool-run_command",
+          "toolCallId": "call_bad_input",
+          "state": "output-error",
+          "input": { "cmd": 42 },
+          "errorText": "cmd must be string"
+        },
+        {
+          "type": "tool-web_fetch",
+          "toolCallId": "call_err",
+          "state": "output-error",
+          "input": { "url": "https://down.example.com" },
+          "errorText": "timeout"
+        },
+        {
+          "type": "tool-run_command",
+          "toolCallId": "call_deny",
+          "state": "output-denied",
+          "input": { "cmd": "rm -rf /tmp/x" },
+          "approval": {
+            "id": "appr_deny",
+            "approved": false,
+            "reason": "declined"
+          }
+        },
+        {
+          "type": "tool-web_search",
+          "toolCallId": "call_native",
+          "state": "output-available",
+          "input": { "query": "ai sdk 7" },
+          "output": { "results": 3 },
+          "providerExecuted": true
+        },
+        {
+          "type": "dynamic-tool",
+          "toolName": "mcp__fs__list",
+          "toolCallId": "call_dyn",
+          "state": "input-available",
+          "input": { "dir": "." }
+        }
+      ]
+    }
+  ]
+}
