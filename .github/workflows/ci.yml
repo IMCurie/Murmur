@@ -29,7 +29,7 @@ jobs:
         run: CGO_ENABLED=0 go vet ./...
 
       - name: Go test
-        run: CGO_ENABLED=0 go test -race ./...
+        run: CGO_ENABLED=0 go test -count=1 -race ./...
 
       - name: Verify internal packages do not import mygo
         run: |
@@ -37,6 +37,9 @@ jobs:
             echo "internal/ must not import github.com/egoist/mygo"
             exit 1
           fi
+
+      - name: Verify generated TypeScript bindings are up to date
+        run: MYGO_GENERATE=web/src/bridge/mygo.ts CGO_ENABLED=0 go run ./cmd/chatbot && git diff --exit-code web/src/bridge/mygo.ts
 
       - name: Install web dependencies
         run: pnpm --dir web install --frozen-lockfile
@@ -50,5 +53,8 @@ jobs:
       - name: Web build
         run: pnpm --dir web run build
 
-      - name: Go build desktop binary
-        run: CGO_ENABLED=0 go build ./cmd/chatbot
+      - name: Web Playwright E2E (WebKit)
+        run: pnpm --dir web exec playwright install webkit && pnpm --dir web run test:e2e
+
+      - name: Go build desktop and fixture recorder binaries
+        run: CGO_ENABLED=0 go build ./cmd/chatbot ./cmd/record
