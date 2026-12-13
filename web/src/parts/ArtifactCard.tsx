@@ -1,43 +1,41 @@
-import { Code2, FileCode, GitBranch, Layers, Sparkles } from "lucide-react";
+import { ChevronRight, Code2, FileCode2, GitBranch, Layers, Sparkles } from "lucide-react";
 import type { ArtifactKind } from "../bridge/mygo";
-import { Badge } from "../ui/Badge";
 import type { ArtifactPartData, PartRendererProps } from "./types";
 
-const KIND_ICONS: Record<ArtifactKind, typeof Code2> = {
-  html: FileCode,
-  react: Sparkles,
-  svg: Layers,
-  mermaid: GitBranch,
-  markdown: Code2,
+const KIND: Record<ArtifactKind, { icon: typeof Code2; label: string }> = {
+  html: { icon: FileCode2, label: "Interactive page" },
+  react: { icon: Sparkles, label: "React component" },
+  svg: { icon: Layers, label: "Image" },
+  mermaid: { icon: GitBranch, label: "Diagram" },
+  markdown: { icon: Code2, label: "Document" },
 };
 
 export function ArtifactCard({ part, ctx }: PartRendererProps<ArtifactPartData>) {
   const { artifactId, version, title, kind } = part.data;
-  const Icon = KIND_ICONS[kind] ?? FileCode;
+  const meta = KIND[kind] ?? KIND.html;
+  const Icon = meta.icon;
 
   return (
     <button
       type="button"
       data-testid={`artifact-card-${artifactId}`}
       onClick={() => ctx.onOpenArtifact?.({ artifactId, version, title, kind })}
-      className="my-2 flex w-full max-w-md cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+      className="focus-ring group my-4 flex w-full max-w-[440px] cursor-default items-center gap-3.5 rounded-[14px] bg-raised p-2.5 pr-4 text-left shadow-raised transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:shadow-composer active:translate-y-0 active:scale-[0.99]"
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--mygo-accent)_14%,transparent)] text-[var(--mygo-accent)]">
-          <Icon className="h-4 w-4" />
+      <span className="relative flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-sunken text-fg-2">
+        <span className="absolute inset-x-2 top-2 h-1 rounded-full bg-[var(--border-strong)]" />
+        <span className="absolute inset-x-2 top-4 h-1 w-6 rounded-full bg-[var(--border-subtle)]" />
+        <Icon className="relative mt-3 h-[18px] w-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-semibold tracking-[-0.01em] text-fg">
+          {title || "Untitled artifact"}
         </span>
-        <div className="min-w-0">
-          <div className="truncate text-[13px] font-medium text-[var(--text-primary)]">
-            {title || "Untitled Artifact"}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-            <span className="uppercase">{kind}</span>
-            <span>·</span>
-            <span>v{version}</span>
-          </div>
-        </div>
-      </div>
-      <Badge tone="accent">Open</Badge>
+        <span className="mt-0.5 block text-[12.5px] text-fg-3">
+          {meta.label} · Version {version}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-fg-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-fg-2" />
     </button>
   );
 }

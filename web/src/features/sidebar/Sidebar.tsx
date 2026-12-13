@@ -1,9 +1,10 @@
-import { Check, MessageSquarePlus, Pencil, Search, Settings, Trash2, X } from "lucide-react";
+import { Check, PanelLeft, Pencil, Search, Settings, SquarePen, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { toast } from "sonner";
 import type { Conversation } from "../../bridge/mygo";
 import { useSidebarStore } from "../../stores/sidebarStore";
+import { useUIStore } from "../../stores/uiStore";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
 
@@ -20,7 +21,7 @@ function dateGroupLabel(isoDate: string): string {
   const dayMs = 24 * 60 * 60 * 1000;
   if (ts >= startOfToday) return "Today";
   if (ts >= startOfToday - dayMs) return "Yesterday";
-  if (ts >= startOfToday - 7 * dayMs) return "Previous 7 Days";
+  if (ts >= startOfToday - 7 * dayMs) return "Previous 7 days";
   return "Older";
 }
 
@@ -59,6 +60,7 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
     loadMore,
   } = useSidebarStore();
 
+  const toggleSidebar = useUIStore((s) => s.toggleSidebar);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
 
@@ -94,55 +96,57 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
   return (
     <aside
       data-testid="sidebar"
-      className="vibrancy-sidebar flex h-full w-[252px] shrink-0 flex-col border-r border-[var(--border-subtle)] select-none"
+      className="flex h-full w-[256px] shrink-0 flex-col select-none"
     >
-      <div className="macos-drag flex h-[44px] shrink-0 items-center justify-end px-3 pl-[78px]">
+      <div className="macos-drag flex h-[52px] shrink-0 items-center justify-end gap-0.5 pl-[84px] pr-2.5">
+        <Button variant="ghost" size="icon" onClick={toggleSidebar} title="Hide Sidebar (⌘\)" aria-label="Toggle Sidebar">
+          <PanelLeft />
+        </Button>
         <Button
           variant="ghost"
-          size="xs"
+          size="icon"
           data-testid="new-chat-btn"
           onClick={() => startNewChat()}
           title="New Chat (⌘N)"
-          className="gap-1 text-[var(--text-primary)]"
+          aria-label="New Chat"
         >
-          <MessageSquarePlus className="h-3.5 w-3.5" />
-          <span>New Chat</span>
+          <SquarePen />
         </Button>
       </div>
 
-      <div className="px-2.5 pb-2">
-        <div className="relative flex items-center">
-          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+      <div className="px-3 pb-2">
+        <label className="group relative flex items-center">
+          <Search className="pointer-events-none absolute left-2.5 h-[14px] w-[14px] text-fg-3" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search chats..."
+            placeholder="Search"
             aria-label="Search conversations"
-            className="macos-no-drag h-8 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-main)]/70 pl-8 pr-7 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+            className="macos-no-drag h-[30px] w-full rounded-[8px] bg-[rgba(30,26,20,0.05)] pl-8 pr-7 text-[13px] text-fg outline-none transition-shadow placeholder:text-fg-3 focus:bg-raised focus:shadow-[0_0_0_3px_var(--accent-soft),0_0_0_1px_color-mix(in_srgb,var(--accent)_45%,transparent)] dark:bg-white/7 dark:focus:bg-white/8"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear search"
-              className="absolute right-2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              className="absolute right-2 rounded-full p-0.5 text-fg-3 hover:text-fg"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
-        </div>
+        </label>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden px-1.5">
+      <div className="min-h-0 flex-1 overflow-hidden">
         {searchQuery.trim() ? (
-          <div className="h-full overflow-y-auto px-1 py-1">
+          <div className="h-full overflow-y-auto px-2 py-1">
             {searching ? (
-              <div className="px-2 py-4 text-center text-xs text-[var(--text-muted)]">Searching…</div>
+              <div className="px-3 py-6 text-center text-[12px] text-fg-3">Searching…</div>
             ) : searchResults.length === 0 ? (
-              <div className="px-2 py-4 text-center text-xs text-[var(--text-muted)]">No matching conversations</div>
+              <div className="px-3 py-6 text-center text-[12px] text-fg-3">No results for “{searchQuery.trim()}”</div>
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-px">
                 {searchResults.map((res) => (
                   <button
                     key={`${res.conversationId}-${res.messageId}`}
@@ -151,37 +155,28 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                       selectConversation(res.conversationId);
                       setSearchQuery("");
                     }}
-                    className="w-full cursor-pointer rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/8"
+                    className="w-full cursor-default rounded-[8px] px-2.5 py-2 text-left transition-colors hover:bg-hover"
                   >
-                    <div className="truncate text-xs font-medium text-[var(--text-primary)]">
-                      {res.title || "Untitled"}
-                    </div>
-                    <div className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
-                      {res.snippet}
-                    </div>
+                    <div className="truncate text-[13px] font-medium text-fg">{res.title || "Untitled"}</div>
+                    <div className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-fg-2">{res.snippet}</div>
                   </button>
                 ))}
               </div>
             )}
           </div>
         ) : rows.length === 0 ? (
-          <div className="px-3 py-8 text-center text-xs text-[var(--text-muted)]">
-            No conversations yet.
-            <br />
-            Press ⌘N to start one.
+          <div className="px-6 py-10 text-center text-[12px] leading-relaxed text-fg-3">
+            Your conversations will show up here.
           </div>
         ) : (
           <Virtuoso
             style={{ height: "100%" }}
             data={rows}
             endReached={() => void loadMore()}
+            components={{ Footer: () => <div className="h-3" /> }}
             itemContent={(_index, row) => {
               if (row.kind === "header") {
-                return (
-                  <div className="px-2.5 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    {row.label}
-                  </div>
-                );
+                return <div className="px-[22px] pb-1 pt-4 text-[11.5px] font-semibold text-fg-3">{row.label}</div>;
               }
 
               const conv = row.conversation;
@@ -192,95 +187,95 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
               const isEditing = editingId === conv.id;
 
               return (
-                <div
-                  data-testid={`sidebar-conv-${conv.id}`}
-                  className={cn(
-                    "group relative mx-1 my-0.5 flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-[13px] transition-colors",
-                    isActive
-                      ? "bg-black/8 font-medium text-[var(--text-primary)] dark:bg-white/12"
-                      : "text-[var(--text-secondary)] hover:bg-black/5 hover:text-[var(--text-primary)] dark:hover:bg-white/6",
-                  )}
-                >
-                  {isEditing ? (
-                    <div className="flex flex-1 items-center gap-1">
-                      <input
-                        autoFocus
-                        value={editingTitle}
-                        onChange={(e) => setEditingTitle(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void commitRename(conv.id);
-                          if (e.key === "Escape") setEditingId(null);
-                        }}
-                        className="h-6 flex-1 rounded border border-[var(--border-strong)] bg-[var(--surface-main)] px-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Save title"
-                        onClick={() => void commitRename(conv.id)}
-                        className="p-0.5 text-emerald-600 hover:text-emerald-500"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => selectConversation(conv.id)}
-                        onDoubleClick={() => {
-                          setEditingId(conv.id);
-                          setEditingTitle(conv.title || "");
-                        }}
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
-                      >
-                        <span className="truncate">{conv.title || "Untitled Chat"}</span>
-                      </button>
+                <div className="px-2.5 py-px">
+                  <div
+                    data-testid={`sidebar-conv-${conv.id}`}
+                    data-active={isActive || undefined}
+                    className={cn(
+                      "group relative flex h-[30px] items-center rounded-[7px] text-[13px] transition-colors duration-100",
+                      isActive ? "bg-pressed text-fg" : "text-fg/85 hover:bg-hover",
+                    )}
+                  >
+                    {isEditing ? (
+                      <div className="flex flex-1 items-center gap-1 px-1">
+                        <input
+                          autoFocus
+                          value={editingTitle}
+                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onBlur={() => void commitRename(conv.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void commitRename(conv.id);
+                            if (e.key === "Escape") setEditingId(null);
+                          }}
+                          className="h-[24px] flex-1 rounded-[5px] bg-raised px-1.5 text-[13px] text-fg shadow-[0_0_0_3px_var(--accent-soft),0_0_0_1px_color-mix(in_srgb,var(--accent)_45%,transparent)] outline-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Save title"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => void commitRename(conv.id)}
+                          className="rounded p-0.5 text-fg-2 hover:text-fg"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => selectConversation(conv.id)}
+                          onDoubleClick={() => {
+                            setEditingId(conv.id);
+                            setEditingTitle(conv.title || "");
+                          }}
+                          className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 pl-2.5 pr-2 text-left group-hover:pr-14"
+                        >
+                          <span className="truncate">{conv.title || "Untitled"}</span>
+                          {isRunning && (
+                            <span title="Generating…" aria-label="Running" className="relative ml-auto flex h-1.5 w-1.5 shrink-0">
+                              <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60" />
+                              <span className="relative h-1.5 w-1.5 rounded-full bg-accent" />
+                            </span>
+                          )}
+                          {needsApproval && (
+                            <span
+                              title="Waiting for your approval"
+                              aria-label="Needs approval"
+                              className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-warning group-hover:hidden"
+                            />
+                          )}
+                        </button>
 
-                      <div className="flex shrink-0 items-center gap-1">
-                        {isRunning && (
-                          <span
-                            title="Generating…"
-                            aria-label="Running"
-                            className="inline-block text-xs text-[var(--mygo-accent)] animate-spin"
-                          >
-                            ◌
-                          </span>
-                        )}
-                        {needsApproval && (
-                          <span
-                            title="Needs tool approval"
-                            aria-label="Needs approval"
-                            className="h-2 w-2 rounded-full bg-amber-500"
-                          />
-                        )}
-                        <div className="hidden items-center gap-0.5 group-hover:flex">
+                        <div className="absolute inset-y-0 right-1 hidden items-center gap-px group-hover:flex">
                           <button
                             type="button"
                             aria-label="Rename conversation"
+                            title="Rename"
                             onClick={(e) => {
                               e.stopPropagation();
                               setEditingId(conv.id);
                               setEditingTitle(conv.title || "");
                             }}
-                            className="rounded p-0.5 text-[var(--text-muted)] hover:bg-black/8 hover:text-[var(--text-primary)] dark:hover:bg-white/10"
+                            className="rounded-[5px] p-1 text-fg-3 hover:bg-hover hover:text-fg"
                           >
                             <Pencil className="h-3 w-3" />
                           </button>
                           <button
                             type="button"
                             aria-label="Delete conversation"
+                            title="Delete"
                             onClick={(e) => {
                               e.stopPropagation();
                               void handleDelete(conv.id);
                             }}
-                            className="rounded p-0.5 text-[var(--text-muted)] hover:bg-red-500/15 hover:text-red-500"
+                            className="rounded-[5px] p-1 text-fg-3 hover:bg-hover hover:text-danger"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
-                      </div>
-                    </>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
               );
             }}
@@ -288,18 +283,17 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
         )}
       </div>
 
-      <div className="border-t border-[var(--border-subtle)] p-2">
-        <Button
-          variant="ghost"
-          size="sm"
+      <div className="px-2.5 pb-2.5 pt-1">
+        <button
+          type="button"
           data-testid="open-settings-btn"
           onClick={onOpenSettings}
-          className="w-full justify-start gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          className="macos-no-drag flex h-[30px] w-full cursor-default items-center gap-2 rounded-[7px] px-2.5 text-[13px] text-fg-2 transition-colors hover:bg-hover hover:text-fg"
         >
-          <Settings className="h-4 w-4" />
+          <Settings className="h-[15px] w-[15px]" />
           <span>Settings</span>
-          <kbd className="ml-auto text-[11px] text-[var(--text-muted)]">⌘,</kbd>
-        </Button>
+          <span className="kbd ml-auto">⌘,</span>
+        </button>
       </div>
     </aside>
   );

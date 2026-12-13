@@ -52,85 +52,83 @@ export function CommandPalette({ onOpenSettings }: CommandPaletteProps) {
   return (
     <div
       data-testid="command-palette"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 pt-[14vh] backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/15 pt-[16vh] dark:bg-black/45"
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-[min(92vw,540px)] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-main)] shadow-2xl"
+        className="w-[min(92vw,600px)] overflow-hidden rounded-[16px] bg-raised shadow-popover dark:bg-[#2a2a29]"
         onClick={(e) => e.stopPropagation()}
       >
         <Command label="Command Palette">
-          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
-            <Search className="h-4 w-4 text-[var(--text-muted)]" />
+          <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
+            <Search className="h-[18px] w-[18px] text-fg-3" />
             <Command.Input
               autoFocus
-              placeholder="Jump to chat, switch model, or run command…"
-              className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              placeholder="Search chats, models and commands"
+              className="w-full bg-transparent text-[16px] tracking-[-0.01em] text-fg placeholder:text-fg-3 focus:outline-none"
             />
-            <kbd className="rounded bg-black/6 px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] dark:bg-white/10">
-              ESC
-            </kbd>
+            <kbd className="kbd rounded-[5px] bg-sunken px-1.5 py-0.5">esc</kbd>
           </div>
 
-          <Command.List className="max-h-80 overflow-y-auto p-1.5">
-            <Command.Empty className="py-6 text-center text-xs text-[var(--text-muted)]">
+          <Command.List className="max-h-[380px] scroll-py-2 overflow-y-auto p-2">
+            <Command.Empty className="py-6 text-center text-[12.5px] text-fg-3">
               No matching commands.
             </Command.Empty>
 
             <Command.Group
               heading="Actions"
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:text-[var(--text-muted)]"
+              className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[11.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3"
             >
               <Command.Item
                 onSelect={() => {
                   startNewChat();
                   setOpen(false);
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] aria-selected:bg-black/6 dark:aria-selected:bg-white/10"
+                className="flex h-9 cursor-default items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] text-fg aria-selected:bg-accent aria-selected:text-white [&[aria-selected=true]_*]:!text-white"
               >
-                <MessageSquarePlus className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <MessageSquarePlus className="h-4 w-4 text-fg-3" />
                 <span>New Chat</span>
-                <kbd className="ml-auto text-[10px] text-[var(--text-muted)]">⌘N</kbd>
+                <kbd className="kbd ml-auto">⌘N</kbd>
               </Command.Item>
               <Command.Item
                 onSelect={() => {
                   toggleSidebar();
                   setOpen(false);
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] aria-selected:bg-black/6 dark:aria-selected:bg-white/10"
+                className="flex h-9 cursor-default items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] text-fg aria-selected:bg-accent aria-selected:text-white [&[aria-selected=true]_*]:!text-white"
               >
-                <PanelLeft className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <PanelLeft className="h-4 w-4 text-fg-3" />
                 <span>Toggle Sidebar</span>
-                <kbd className="ml-auto text-[10px] text-[var(--text-muted)]">⌘\</kbd>
+                <kbd className="kbd ml-auto">⌘\</kbd>
               </Command.Item>
               <Command.Item
                 onSelect={() => {
                   toggleArtifact();
                   setOpen(false);
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] aria-selected:bg-black/6 dark:aria-selected:bg-white/10"
+                className="flex h-9 cursor-default items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] text-fg aria-selected:bg-accent aria-selected:text-white [&[aria-selected=true]_*]:!text-white"
               >
-                <PanelRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <PanelRight className="h-4 w-4 text-fg-3" />
                 <span>Toggle Artifact Panel</span>
-                <kbd className="ml-auto text-[10px] text-[var(--text-muted)]">⌘⇧\</kbd>
+                <kbd className="kbd ml-auto">⌘⇧\</kbd>
               </Command.Item>
               <Command.Item
                 onSelect={() => {
                   setOpen(false);
                   onOpenSettings();
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] aria-selected:bg-black/6 dark:aria-selected:bg-white/10"
+                className="flex h-9 cursor-default items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] text-fg aria-selected:bg-accent aria-selected:text-white [&[aria-selected=true]_*]:!text-white"
               >
-                <Settings className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <Settings className="h-4 w-4 text-fg-3" />
                 <span>Open Settings</span>
-                <kbd className="ml-auto text-[10px] text-[var(--text-muted)]">⌘,</kbd>
+                <kbd className="kbd ml-auto">⌘,</kbd>
               </Command.Item>
             </Command.Group>
 
             {enabledModels.length > 0 && (
               <Command.Group
                 heading="Models"
-                className="mt-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:text-[var(--text-muted)]"
+                className="mt-1 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[11.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3"
               >
                 {enabledModels.map((model) => (
                   <Command.Item
@@ -140,11 +138,11 @@ export function CommandPalette({ onOpenSettings }: CommandPaletteProps) {
                       setSelectedModel(model.ref);
                       setOpen(false);
                     }}
-                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] aria-selected:bg-black/6 dark:aria-selected:bg-white/10"
+                    className="flex h-9 cursor-default items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] text-fg aria-selected:bg-accent aria-selected:text-white [&[aria-selected=true]_*]:!text-white"
                   >
-                    <Cpu className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    <Cpu className="h-4 w-4 text-fg-3" />
                     <span className="truncate">{model.displayName}</span>
-                    <span className="ml-auto text-[10.5px] text-[var(--text-muted)]">{model.ref.provider}</span>
+                    <span className="ml-auto text-[11.5px] text-fg-3">{model.ref.provider}</span>
                   </Command.Item>
                 ))}
               </Command.Group>
@@ -153,7 +151,7 @@ export function CommandPalette({ onOpenSettings }: CommandPaletteProps) {
             {conversations.length > 0 && (
               <Command.Group
                 heading="Conversations"
-                className="mt-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:text-[var(--text-muted)]"
+                className="mt-1 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[11.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3"
               >
                 {conversations.slice(0, 20).map((conv) => (
                   <Command.Item
@@ -163,9 +161,9 @@ export function CommandPalette({ onOpenSettings }: CommandPaletteProps) {
                       selectConversation(conv.id);
                       setOpen(false);
                     }}
-                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] aria-selected:bg-black/6 dark:aria-selected:bg-white/10"
+                    className="flex h-9 cursor-default items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] text-fg aria-selected:bg-accent aria-selected:text-white [&[aria-selected=true]_*]:!text-white"
                   >
-                    <MessageSquare className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    <MessageSquare className="h-4 w-4 text-fg-3" />
                     <span className="truncate">{conv.title || "Untitled Chat"}</span>
                   </Command.Item>
                 ))}

@@ -59,19 +59,19 @@ export function GeneralTab() {
   return (
     <div data-testid="settings-panel-general" className="space-y-5">
       <div>
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">General</h2>
-        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">General</h2>
+        <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
           Configure default models, tool loop limits, and Seatbelt command sandbox permissions.
         </p>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/50 p-4 text-xs">
+      <div className="space-y-4 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4 text-[12.5px]">
         <label className="block space-y-1">
-          <span className="font-medium text-[var(--text-secondary)]">Default Chat Model</span>
+          <span className="font-medium text-fg-2">Default Chat Model</span>
           <select
             value={defaultModel}
             onChange={(e) => setDefaultModel(e.target.value)}
-            className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-main)] px-2.5 text-xs text-[var(--text-primary)]"
+            className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg"
           >
             <option value="">Auto (first enabled model)</option>
             {enabledModels.map((m) => (
@@ -83,11 +83,11 @@ export function GeneralTab() {
         </label>
 
         <label className="block space-y-1">
-          <span className="font-medium text-[var(--text-secondary)]">Title Generation Model</span>
+          <span className="font-medium text-fg-2">Title Generation Model</span>
           <select
             value={titleModel}
             onChange={(e) => setTitleModel(e.target.value)}
-            className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-main)] px-2.5 text-xs text-[var(--text-primary)]"
+            className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg"
           >
             <option value="">Auto (cheapest enabled model)</option>
             {enabledModels.map((m) => (
@@ -99,21 +99,21 @@ export function GeneralTab() {
         </label>
 
         <label className="block space-y-1">
-          <span className="font-medium text-[var(--text-secondary)]">Max Tool Steps per Turn (1–100)</span>
+          <span className="font-medium text-fg-2">Max Tool Steps per Turn (1–100)</span>
           <input
             type="number"
             min={1}
             max={100}
             value={maxSteps}
             onChange={(e) => setMaxSteps(Number(e.target.value))}
-            className="h-8 w-28 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-main)] px-2.5 text-xs text-[var(--text-primary)]"
+            className="h-8 w-28 rounded-[8px] field px-2.5 text-[12.5px] text-fg"
           />
         </label>
 
-        <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
           <div>
-            <div className="font-medium text-[var(--text-primary)]">Enable run_command (Seatbelt Sandbox)</div>
-            <div className="text-[11px] text-[var(--text-muted)]">
+            <div className="font-medium text-fg">Enable run_command (Seatbelt Sandbox)</div>
+            <div className="text-[11.5px] text-fg-3">
               Allows skill scripts and workspace commands to run inside macOS sandbox-exec with approval.
             </div>
           </div>
@@ -124,10 +124,10 @@ export function GeneralTab() {
           />
         </div>
 
-        <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="space-y-2 border-t border-line pt-3">
           <div>
-            <div className="font-medium text-[var(--text-primary)]">Extra Sandbox Read Directories</div>
-            <div className="text-[11px] text-[var(--text-muted)]">
+            <div className="font-medium text-fg">Extra Sandbox Read Directories</div>
+            <div className="text-[11.5px] text-fg-3">
               Home directory is unreadable by default. Add extra read-only paths if needed.
             </div>
           </div>
@@ -137,14 +137,14 @@ export function GeneralTab() {
               {allowedReadPaths.map((dir) => (
                 <div
                   key={dir}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-main)] px-2.5 py-1.5 font-mono text-[11px]"
+                  className="flex items-center justify-between gap-2 rounded-[8px] bg-main px-2.5 py-1.5 font-mono text-[11.5px]"
                 >
                   <span className="truncate">{dir}</span>
                   <button
                     type="button"
                     aria-label={`Remove ${dir}`}
                     onClick={() => setAllowedReadPaths((prev) => prev.filter((p) => p !== dir))}
-                    className="cursor-pointer text-[var(--text-muted)] hover:text-red-500"
+                    className="cursor-default text-fg-3 hover:text-danger"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -159,7 +159,7 @@ export function GeneralTab() {
               value={newPath}
               onChange={(e) => setNewPath(e.target.value)}
               placeholder="/opt/homebrew"
-              className="h-8 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-main)] px-2.5 font-mono text-xs"
+              className="h-8 flex-1 rounded-[8px] field px-2.5 font-mono text-[12.5px]"
             />
             <Button
               variant="secondary"

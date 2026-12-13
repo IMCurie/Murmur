@@ -2,37 +2,138 @@
 @import "katex/dist/katex.min.css";
 
 @source "../node_modules/streamdown/dist/*.js";
+@source "../node_modules/@streamdown/code/dist/*.js";
+@source "../node_modules/@streamdown/mermaid/dist/*.js";
 
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/*
+ * One palette, warm neutrals. Every surface and text color the app uses is
+ * defined here once; the shadcn-style names at the bottom of @theme exist
+ * because Streamdown renders with them.
+ */
 :root {
-  --mygo-accent: #007aff;
-  --surface-main: #ffffff;
-  --surface-elevated: #f5f5f7;
-  --surface-sidebar: rgba(245, 245, 247, 0.72);
-  --surface-user-bubble: #f2f3f5;
-  --border-subtle: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.14);
-  --text-primary: #1d1d1f;
-  --text-secondary: #6e6e73;
-  --text-muted: #86868b;
+  --mygo-accent: #0a7cff;
+  --accent: var(--mygo-accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent) 7%, transparent);
+
+  --surface-window: #f4f3f0;
+  --surface-sidebar: rgba(237, 235, 230, 0.78);
+  --surface-main: #fdfdfc;
+  --surface-raised: #ffffff;
+  --surface-elevated: #f4f3f0;
+  --surface-sunken: #efeeea;
+  --surface-user-bubble: #f0efeb;
+  --surface-code: #f6f5f2;
+  --surface-hover: rgba(30, 26, 20, 0.045);
+  --surface-active: rgba(30, 26, 20, 0.075);
+
+  --border-subtle: rgba(30, 26, 20, 0.075);
+  --border-strong: rgba(30, 26, 20, 0.13);
+  --border-hairline: rgba(30, 26, 20, 0.1);
+
+  --text-primary: #1f1e1c;
+  --text-secondary: #6d6a64;
+  --text-muted: #9b978f;
+  --text-faint: #b9b5ad;
+
+  --success: #1f9d55;
+  --warning: #c27a12;
+  --danger: #d93a35;
+
+  --shadow-raised: 0 0 0 0.5px rgba(30, 26, 20, 0.08), 0 1px 2px rgba(30, 26, 20, 0.04),
+    0 6px 20px -6px rgba(30, 26, 20, 0.1);
+  --shadow-popover: 0 0 0 0.5px rgba(30, 26, 20, 0.1), 0 4px 12px rgba(30, 26, 20, 0.06),
+    0 18px 48px -12px rgba(30, 26, 20, 0.22);
+  --shadow-composer: 0 0 0 0.5px rgba(30, 26, 20, 0.09), 0 1px 1px rgba(30, 26, 20, 0.03),
+    0 10px 32px -10px rgba(30, 26, 20, 0.16);
+
+  --shadow-panel: 0 0 0 0.5px rgba(30, 26, 20, 0.1), 0 1px 2px rgba(30, 26, 20, 0.04), 0 2px 8px rgba(30, 26, 20, 0.03);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface-main: #1c1c1e;
-    --surface-elevated: #262629;
-    --surface-sidebar: rgba(28, 28, 30, 0.64);
-    --surface-user-bubble: #2c2c2e;
-    --border-subtle: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --text-primary: #f5f5f7;
-    --text-secondary: #a1a1a6;
-    --text-muted: #8e8e93;
+    --surface-window: #191918;
+    --surface-sidebar: rgba(21, 21, 20, 0.74);
+    --surface-main: #1f1f1e;
+    --surface-raised: #262625;
+    --surface-elevated: #232322;
+    --surface-sunken: #171716;
+    --surface-user-bubble: #2a2a28;
+    --surface-code: #212120;
+    --surface-hover: rgba(255, 250, 240, 0.055);
+    --surface-active: rgba(255, 250, 240, 0.09);
+
+    --border-subtle: rgba(255, 250, 240, 0.075);
+    --border-strong: rgba(255, 250, 240, 0.13);
+    --border-hairline: rgba(255, 250, 240, 0.1);
+
+    --text-primary: #edece9;
+    --text-secondary: #a6a39d;
+    --text-muted: #7f7c76;
+    --text-faint: #5d5b57;
+
+    --success: #3fbf75;
+    --warning: #e0a03a;
+    --danger: #f0625d;
+
+    --shadow-raised: 0 0 0 0.5px rgba(255, 250, 240, 0.09), 0 1px 2px rgba(0, 0, 0, 0.3),
+      0 8px 24px -8px rgba(0, 0, 0, 0.5);
+    --shadow-popover: 0 0 0 0.5px rgba(255, 250, 240, 0.12), 0 6px 16px rgba(0, 0, 0, 0.35),
+      0 24px 56px -12px rgba(0, 0, 0, 0.6);
+    --shadow-composer: 0 0 0 0.5px rgba(255, 250, 240, 0.1), 0 1px 1px rgba(0, 0, 0, 0.2),
+      0 12px 36px -12px rgba(0, 0, 0, 0.6);
+    --shadow-panel: 0 0 0 0.5px rgba(255, 250, 240, 0.08), 0 1px 3px rgba(0, 0, 0, 0.35);
   }
 }
 
 html[data-reduce-transparency="true"] {
   --surface-sidebar: var(--surface-elevated);
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-fg: var(--text-primary);
+  --color-fg-2: var(--text-secondary);
+  --color-fg-3: var(--text-muted);
+  --color-fg-4: var(--text-faint);
+  --color-main: var(--surface-main);
+  --color-raised: var(--surface-raised);
+  --color-elevated: var(--surface-elevated);
+  --color-sunken: var(--surface-sunken);
+  --color-code: var(--surface-code);
+  --color-hover: var(--surface-hover);
+  --color-pressed: var(--surface-active);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --shadow-raised: var(--shadow-raised);
+  --shadow-popover: var(--shadow-popover);
+  --shadow-composer: var(--shadow-composer);
+  --shadow-panel: var(--shadow-panel);
+
+  /* Names Streamdown's markup expects. */
+  --color-background: var(--surface-main);
+  --color-foreground: var(--text-primary);
+  --color-muted: var(--surface-code);
+  --color-muted-foreground: var(--text-muted);
+  --color-border: var(--border-subtle);
+  --color-sidebar: var(--surface-code);
+  --color-primary: var(--accent);
+  --color-primary-foreground: #fff;
+  --color-card: var(--surface-raised);
+  --color-popover: var(--surface-raised);
 }
 
 html,
@@ -41,17 +142,41 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: -0.003em;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
   color: var(--text-primary);
   background: transparent;
+  cursor: default;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 code,
 pre,
 kbd,
 .font-mono {
-  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
+  font-feature-settings: normal;
+  letter-spacing: 0;
+}
+
+button,
+[role="button"],
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .macos-drag {
@@ -65,58 +190,148 @@ kbd,
 
 .vibrancy-sidebar {
   background: var(--surface-sidebar);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
 }
 
 .accent-bg {
-  background-color: var(--mygo-accent);
+  background-color: var(--accent);
 }
 
 .accent-text {
-  color: var(--mygo-accent);
+  color: var(--accent);
 }
 
-.accent-ring:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--mygo-accent) 65%, transparent);
+.accent-ring:focus-visible,
+.focus-ring:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
   outline-offset: 1px;
 }
 
+/* Scroll edge effect: content softens where it meets the toolbar and the composer, no hard divider. */
+.scroll-fade-y {
+  mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 28px), transparent);
+}
+
+/* Text fields: recessed into the raised group, accent focus ring like AppKit. */
+.field {
+  background: var(--surface-main);
+  box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 1px rgba(30, 26, 20, 0.04);
+  outline: none;
+  transition: box-shadow 150ms var(--ease-out);
+}
+select.field {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' fill='none' stroke='%239b978f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+.field:focus {
+  box-shadow: 0 0 0 3.5px var(--accent-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  .field {
+    background: rgba(255, 250, 240, 0.05);
+  }
+}
+
+/* SF Symbols weight: lucide's default 2px stroke reads as web UI at 14–16px. */
+svg.lucide[stroke-width="2"] {
+  stroke-width: 1.6;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.text-shimmer {
+  background: linear-gradient(
+      90deg,
+      var(--text-muted) 0%,
+      var(--text-muted) 40%,
+      var(--text-primary) 50%,
+      var(--text-muted) 60%,
+      var(--text-muted) 100%
+    )
+    0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.2s linear infinite;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.rise-in {
+  animation: rise-in 320ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer {
+    animation: none;
+    color: var(--text-secondary);
+    background: none;
+  }
+  .rise-in {
+    animation: none;
+  }
+}
+
+/* ---------- Message prose ---------- */
+
 .prose-chat {
-  font-size: 14.5px;
-  line-height: 1.65;
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: -0.006em;
   color: var(--text-primary);
 }
 
+.prose-chat > div > * + * {
+  margin-top: 0.85em;
+}
+
 .prose-chat p {
-  margin: 0.6em 0;
+  margin: 0;
 }
 
-.prose-chat p:first-child {
-  margin-top: 0;
+.prose-chat strong {
+  font-weight: 600;
 }
 
-.prose-chat p:last-child {
-  margin-bottom: 0;
-}
-
-.prose-chat pre {
-  border-radius: 10px;
-  overflow-x: auto;
-  font-size: 13px;
-}
-
-.prose-chat :not(pre) > code {
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+.prose-chat :not(pre) > code,
+.prose-chat [data-streamdown="inline-code"] {
+  background: var(--surface-sunken);
   border-radius: 5px;
-  padding: 0.12em 0.35em;
-  font-size: 0.88em;
+  padding: 0.1em 0.38em;
+  font-size: 0.86em;
 }
 
 .prose-chat ul,
 .prose-chat ol {
-  margin: 0.5em 0;
-  padding-left: 1.4em;
+  padding-left: 1.35em;
 }
 
 .prose-chat ul {
@@ -127,55 +342,204 @@ kbd,
   list-style-type: decimal;
 }
 
-.prose-chat blockquote {
-  border-left: 2.5px solid var(--border-strong);
-  padding-left: 0.9em;
-  margin: 0.7em 0;
+.prose-chat li + li {
+  margin-top: 0.3em;
+}
+
+.prose-chat li::marker {
+  color: var(--text-muted);
+}
+
+.prose-chat blockquote,
+.prose-chat [data-streamdown="blockquote"] {
+  border-left: 2px solid var(--border-strong);
+  padding: 0.1em 0 0.1em 1em;
   color: var(--text-secondary);
+  font-style: normal;
 }
 
 .prose-chat h1,
 .prose-chat h2,
-.prose-chat h3 {
+.prose-chat h3,
+.prose-chat h4 {
   font-weight: 600;
-  letter-spacing: -0.015em;
-  margin: 1em 0 0.45em;
+  line-height: 1.3;
+  letter-spacing: -0.018em;
+  color: var(--text-primary);
+}
+
+.prose-chat > div > :is(h1, h2, h3, h4) {
+  margin-top: 1.5em;
+}
+
+.prose-chat > div > :is(h1, h2, h3, h4):first-child {
+  margin-top: 0;
 }
 
 .prose-chat h1 {
-  font-size: 1.35em;
+  font-size: 1.4em;
 }
 
 .prose-chat h2 {
-  font-size: 1.18em;
+  font-size: 1.2em;
 }
 
 .prose-chat h3 {
-  font-size: 1.05em;
+  font-size: 1.04em;
 }
 
-.prose-chat table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 0.75em 0;
+.prose-chat hr {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1.6em 0;
+}
+
+/* Code blocks: one quiet surface, header shows the language. */
+.prose-chat [data-streamdown="code-block"] {
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: var(--surface-code) !important;
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  overflow: hidden;
+  padding: 0 !important;
+  gap: 0 !important;
+  margin-block: 1em;
+}
+
+.prose-chat [data-streamdown="code-block-header"] {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 8px 10px 0 14px !important;
+  height: auto !important;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted) !important;
+  text-transform: lowercase;
+}
+
+.prose-chat [data-streamdown="code-block-actions"] {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.prose-chat [data-streamdown="code-block"]:hover [data-streamdown="code-block-actions"] {
+  opacity: 1;
+}
+
+.prose-chat [data-streamdown="code-block-body"] {
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding: 8px 16px 14px !important;
   font-size: 13px;
+  line-height: 1.6;
+}
+
+.prose-chat [data-streamdown="code-block-body"] pre {
+  background: transparent !important;
+  margin: 0;
+}
+
+.prose-chat [data-streamdown="code-block-body"] [data-line-number],
+.prose-chat [data-streamdown="code-block-body"] .line-number {
+  color: var(--text-faint) !important;
+}
+
+/* Tables: hairlines only, no outer frame. */
+.prose-chat [data-streamdown="table-wrapper"] {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  margin-block: 1.1em;
+  position: relative;
+}
+
+.prose-chat [data-streamdown="table-wrapper"] > div:first-child:not(:has(table)) {
+  position: absolute;
+  right: 0;
+  top: -30px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.prose-chat [data-streamdown="table-wrapper"]:hover > div:first-child:not(:has(table)) {
+  opacity: 1;
+}
+
+.prose-chat [data-streamdown="table-wrapper"] > div:has(table) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.prose-chat table,
+.prose-chat [data-streamdown="table"] {
+  width: 100%;
+  border-collapse: collapse;
+  border: 0 !important;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.prose-chat [data-streamdown="table-header"],
+.prose-chat thead {
+  background: transparent !important;
 }
 
 .prose-chat th,
-.prose-chat td {
-  border: 1px solid var(--border-subtle);
-  padding: 6px 10px;
+.prose-chat [data-streamdown="table-header-cell"] {
   text-align: left;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  padding: 0 14px 8px 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border-strong) !important;
+  background: transparent !important;
 }
 
-.prose-chat th {
-  background: var(--surface-elevated);
-  font-weight: 600;
+.prose-chat td,
+.prose-chat [data-streamdown="table-cell"] {
+  padding: 9px 14px 9px 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  vertical-align: top;
 }
+
+.prose-chat [data-streamdown="table-row"],
+.prose-chat tr {
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.prose-chat [data-streamdown="table-body"] {
+  border: 0 !important;
+}
+
+.prose-chat [data-streamdown="mermaid-block"] {
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: var(--surface-code) !important;
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.prose-chat .katex {
+  font-size: 1.04em;
+}
+
+.prose-chat .katex-display {
+  margin: 1em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* ---------- Scrollbars: thin, appear on hover like macOS overlay bars ---------- */
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
@@ -183,13 +547,16 @@ kbd,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-muted) 32%, transparent);
+  background: transparent;
   border-radius: 999px;
-  border: 2px solid transparent;
+  border: 3px solid transparent;
   background-clip: padding-box;
 }
 
+:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--text-muted) 38%, transparent);
+}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--text-muted) 52%, transparent);
-  background-clip: padding-box;
+  background-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
 }

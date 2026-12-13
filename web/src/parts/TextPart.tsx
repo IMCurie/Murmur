@@ -57,14 +57,14 @@ function CitationBadge({ index, source }: { index: number; source: SourceURLItem
           target="_blank"
           rel="noopener noreferrer"
           data-testid={`citation-badge-${index}`}
-          className="ml-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-[1px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--mygo-accent)_14%,transparent)] px-1 text-[10.5px] font-semibold text-[var(--mygo-accent)] no-underline transition-colors hover:bg-[color-mix(in_srgb,var(--mygo-accent)_24%,transparent)]"
+          className="ml-0.5 inline-flex h-[17px] min-w-[17px] -translate-y-[2px] cursor-default items-center justify-center rounded-[5px] bg-sunken px-1 text-[11.5px] font-semibold text-fg-2 no-underline tabular transition-colors hover:bg-accent hover:text-white"
         >
           {index}
         </a>
       ) : (
         <span
           data-testid={`citation-badge-${index}`}
-          className="ml-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-[1px] items-center justify-center rounded-full bg-black/8 px-1 text-[10.5px] font-semibold text-[var(--text-muted)] dark:bg-white/10"
+          className="ml-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-[1px] items-center justify-center rounded-full bg-black/8 px-1 text-[11.5px] font-semibold text-fg-3 dark:bg-white/10"
         >
           {index}
         </span>
@@ -72,13 +72,13 @@ function CitationBadge({ index, source }: { index: number; source: SourceURLItem
       {hovered && (
         <span
           role="tooltip"
-          className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 w-64 -translate-x-1/2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-main)] p-2.5 text-left shadow-lg"
+          className="rise-in pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-72 -translate-x-1/2 rounded-[12px] bg-raised p-3 text-left shadow-popover"
         >
-          <span className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-fg-3">
             <ExternalLink className="h-3 w-3 shrink-0" />
             <span className="truncate">{safeHostname(safeHref ?? source.url)}</span>
           </span>
-          <span className="mt-0.5 block line-clamp-2 text-xs font-medium text-[var(--text-primary)]">
+          <span className="mt-1 block line-clamp-2 text-[13px] font-medium leading-snug text-fg">
             {source.title || source.url}
           </span>
         </span>
@@ -106,7 +106,7 @@ export function TextPart({ part, ctx }: PartRendererProps<TextPartData>) {
         }
         const safeHref = safeHttpUrl(href);
         if (!safeHref) {
-          return <span className="text-[var(--text-secondary)]">{props.children}</span>;
+          return <span className="text-fg-2">{props.children}</span>;
         }
         return (
           <a
@@ -114,7 +114,7 @@ export function TextPart({ part, ctx }: PartRendererProps<TextPartData>) {
             href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[var(--mygo-accent)] underline decoration-[color-mix(in_srgb,var(--mygo-accent)_40%,transparent)] underline-offset-2 hover:decoration-current"
+            className="text-accent underline decoration-[color-mix(in_srgb,var(--mygo-accent)_40%,transparent)] underline-offset-2 hover:decoration-current"
           >
             {props.children}
           </a>

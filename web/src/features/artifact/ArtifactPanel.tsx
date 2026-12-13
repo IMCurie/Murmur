@@ -7,7 +7,6 @@ import {
   Code2,
   Copy,
   Download,
-  Eye,
   Wrench,
   X,
 } from "lucide-react";
@@ -250,11 +249,17 @@ export function ArtifactPanel() {
   const sortedVersions = [...versions].sort((a, b) => a.version - b.version);
   const versionIdx = sortedVersions.findIndex((v) => v.version === selectedVersion);
 
+  const seg = (active: boolean) =>
+    cn(
+      "macos-no-drag inline-flex h-[24px] cursor-default items-center rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150",
+      active ? "bg-raised text-fg shadow-[0_0_0_0.5px_var(--border-strong),0_1px_2px_rgba(0,0,0,0.08)] dark:bg-white/14" : "text-fg-2 hover:text-fg",
+    );
+
   return (
     <aside
       data-testid="artifact-panel"
       style={{ width: artifactWidth }}
-      className="relative flex h-full shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--surface-main)]"
+      className="relative flex h-full shrink-0 flex-col py-1.5 pr-1.5"
     >
       <div
         role="separator"
@@ -264,139 +269,125 @@ export function ArtifactPanel() {
           draggingRef.current = true;
           document.body.style.cursor = "col-resize";
         }}
-        className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize hover:bg-[var(--mygo-accent)]/25"
-      />
-
-      <div className="flex h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3">
-        <div className="min-w-0">
-          <div className="truncate text-xs font-semibold text-[var(--text-primary)]">{currentTitle}</div>
-          <div className="text-[10.5px] uppercase text-[var(--text-muted)]">
-            {activeMCPApp ? "MCP App" : currentKind}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-0.5 text-[11px]">
-            <button
-              type="button"
-              data-testid="artifact-tab-preview"
-              onClick={() => setMode("preview")}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 font-medium transition-colors",
-                mode === "preview"
-                  ? "bg-[var(--surface-main)] text-[var(--text-primary)] shadow-2xs"
-                  : "text-[var(--text-secondary)]",
-              )}
-            >
-              <Eye className="h-3 w-3" />
-              Preview
-            </button>
-            <button
-              type="button"
-              data-testid="artifact-tab-code"
-              onClick={() => setMode("code")}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 font-medium transition-colors",
-                mode === "code"
-                  ? "bg-[var(--surface-main)] text-[var(--text-primary)] shadow-2xs"
-                  : "text-[var(--text-secondary)]",
-              )}
-            >
-              <Code2 className="h-3 w-3" />
-              Code
-            </button>
-          </div>
-
-          {!activeMCPApp && sortedVersions.length > 1 && (
-            <div
-              data-testid="artifact-version-switcher"
-              className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-1 py-0.5 text-[11px] text-[var(--text-secondary)]"
-            >
-              <button
-                type="button"
-                aria-label="Previous version"
-                disabled={versionIdx <= 0}
-                onClick={() => {
-                  const prev = sortedVersions[versionIdx - 1];
-                  if (prev) void handleSelectVersion(prev.version);
-                }}
-                className="cursor-pointer rounded p-0.5 hover:bg-black/5 disabled:opacity-35"
-              >
-                <ChevronLeft className="h-3 w-3" />
-              </button>
-              <span className="px-1 font-mono text-[10.5px]">
-                v{selectedVersion} / v{sortedVersions[sortedVersions.length - 1]?.version}
-              </span>
-              <button
-                type="button"
-                aria-label="Next version"
-                disabled={versionIdx === -1 || versionIdx >= sortedVersions.length - 1}
-                onClick={() => {
-                  const next = sortedVersions[versionIdx + 1];
-                  if (next) void handleSelectVersion(next.version);
-                }}
-                className="cursor-pointer rounded p-0.5 hover:bg-black/5 disabled:opacity-35"
-              >
-                <ChevronRight className="h-3 w-3" />
-              </button>
-            </div>
-          )}
-
-          <Button variant="ghost" size="icon" onClick={() => void handleCopy()} title="Copy code" aria-label="Copy code">
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-          </Button>
-          <Button variant="ghost" size="icon" onClick={handleDownload} title="Save file" aria-label="Save file">
-            <Download className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={closeArtifact} title="Close panel" aria-label="Close panel">
-            <X className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        className="group absolute inset-y-0 -left-1 z-20 flex w-3 cursor-col-resize justify-center"
+      >
+        <span className="my-auto h-10 w-1 rounded-full bg-[var(--border-strong)] opacity-0 transition-opacity group-hover:opacity-100" />
       </div>
 
-      {runtimeErrors.length > 0 && (
-        <div
-          data-testid="artifact-error-banner"
-          className="flex items-start justify-between gap-2 border-b border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300"
-        >
-          <div className="flex min-w-0 items-start gap-2">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <div className="min-w-0 break-words font-mono text-[11px]">{runtimeErrors[0]}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-main shadow-panel">
+        <div className="macos-drag flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-line pl-4 pr-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-semibold tracking-[-0.01em] text-fg">{currentTitle}</div>
+            <div className="truncate text-[11.5px] text-fg-3">
+              {activeMCPApp ? "MCP app" : ({ html: "Interactive page", react: "React component", svg: "Image", mermaid: "Diagram", markdown: "Document" } as Record<string, string>)[currentKind] ?? currentKind}
+            </div>
           </div>
-          <Button variant="danger" size="xs" onClick={handleAskToFix} className="shrink-0">
-            <Wrench className="h-3 w-3" />
-            Ask model to fix
-          </Button>
-        </div>
-      )}
 
-      <div className="min-h-0 flex-1 overflow-hidden">
-        {loading ? (
-          <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">
-            Loading preview…
+          <div className="flex shrink-0 items-center gap-0.5">
+            <div className="mr-1.5 inline-flex rounded-[8px] bg-sunken p-[2px]">
+              <button type="button" data-testid="artifact-tab-preview" onClick={() => setMode("preview")} className={seg(mode === "preview")}>
+                Preview
+              </button>
+              <button type="button" data-testid="artifact-tab-code" onClick={() => setMode("code")} className={seg(mode === "code")}>
+                Code
+              </button>
+            </div>
+
+            {!activeMCPApp && sortedVersions.length > 1 && (
+              <div data-testid="artifact-version-switcher" className="inline-flex items-center text-[12px] text-fg-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Previous version"
+                  title="Previous version"
+                  disabled={versionIdx <= 0}
+                  onClick={() => {
+                    const prev = sortedVersions[versionIdx - 1];
+                    if (prev) void handleSelectVersion(prev.version);
+                  }}
+                >
+                  <ChevronLeft />
+                </Button>
+                <span className="tabular min-w-[34px] text-center">
+                  v{selectedVersion}
+                  <span className="text-fg-4">/{sortedVersions[sortedVersions.length - 1]?.version}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Next version"
+                  title="Next version"
+                  disabled={versionIdx === -1 || versionIdx >= sortedVersions.length - 1}
+                  onClick={() => {
+                    const next = sortedVersions[versionIdx + 1];
+                    if (next) void handleSelectVersion(next.version);
+                  }}
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+            )}
+
+            <Button variant="ghost" size="icon" onClick={() => void handleCopy()} title="Copy code" aria-label="Copy code">
+              {copied ? <Check className="text-success" /> : <Copy />}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={handleDownload} title="Save file" aria-label="Save file">
+              <Download />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={closeArtifact} title="Close panel" aria-label="Close panel">
+              <X />
+            </Button>
           </div>
-        ) : !detail && !activeMCPApp ? (
-          <div className="flex h-full items-center justify-center p-6 text-center text-xs text-[var(--text-muted)]">
-            Select an Artifact card in the conversation to inspect or preview it here.
-          </div>
-        ) : mode === "code" ? (
-          <pre
-            data-testid="artifact-code-view"
-            className="h-full overflow-auto bg-[var(--surface-elevated)] p-4 font-mono text-xs leading-relaxed text-[var(--text-primary)]"
+        </div>
+
+        {runtimeErrors.length > 0 && (
+          <div
+            data-testid="artifact-error-banner"
+            className="flex items-center justify-between gap-3 border-b border-line bg-[color-mix(in_srgb,var(--danger)_7%,transparent)] px-4 py-2.5"
           >
-            {currentCode}
-          </pre>
-        ) : (
-          <iframe
-            ref={iframeRef}
-            data-testid="artifact-sandbox-iframe"
-            title={currentTitle}
-            sandbox={ARTIFACT_SANDBOX_ATTR}
-            referrerPolicy="no-referrer"
-            srcDoc={srcDoc}
-            className="h-full w-full border-0 bg-white dark:bg-[#1c1c1e]"
-          />
+            <div className="flex min-w-0 items-center gap-2.5 text-danger">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <div className="min-w-0 truncate font-mono text-[12px]">{runtimeErrors[0]}</div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={handleAskToFix} className="shrink-0">
+              <Wrench className="h-3.5 w-3.5" />
+              Ask model to fix
+            </Button>
+          </div>
         )}
+
+        <div className="min-h-0 flex-1 overflow-hidden">
+          {loading ? (
+            <div className="flex h-full items-center justify-center">
+              <span className="text-shimmer text-[13px] font-medium">Loading preview…</span>
+            </div>
+          ) : !detail && !activeMCPApp ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+              <Code2 className="h-6 w-6 text-fg-4" />
+              <div className="text-[13px] font-medium text-fg-2">Nothing open</div>
+              <div className="max-w-[240px] text-[12px] leading-relaxed text-fg-3">
+                Click an artifact in the conversation to preview it here.
+              </div>
+            </div>
+          ) : mode === "code" ? (
+            <pre
+              data-testid="artifact-code-view"
+              className="h-full overflow-auto bg-code px-5 py-4 font-mono text-[12.5px] leading-[1.65] text-fg"
+            >
+              {currentCode}
+            </pre>
+          ) : (
+            <iframe
+              ref={iframeRef}
+              data-testid="artifact-sandbox-iframe"
+              title={currentTitle}
+              sandbox={ARTIFACT_SANDBOX_ATTR}
+              referrerPolicy="no-referrer"
+              srcDoc={srcDoc}
+              className="h-full w-full border-0 bg-white dark:bg-[#1c1c1b]"
+            />
+          )}
+        </div>
       </div>
     </aside>
   );

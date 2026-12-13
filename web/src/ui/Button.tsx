@@ -1,25 +1,25 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "./cn";
+import { Tip } from "./Tooltip";
 
 const buttonVariants = cva(
-  "macos-no-drag inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors duration-150 focus-visible:outline-none accent-ring disabled:pointer-events-none disabled:opacity-45 cursor-pointer select-none",
+  "macos-no-drag focus-ring inline-flex shrink-0 cursor-default select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] font-medium transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "accent-bg text-white hover:brightness-105 active:brightness-95 shadow-xs",
+        primary:
+          "bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] hover:brightness-[1.06] active:brightness-95",
         secondary:
-          "bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]",
-        ghost:
-          "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/8",
-        danger:
-          "bg-red-500/12 text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/18",
+          "bg-raised text-fg shadow-[0_0_0_0.5px_var(--border-strong),0_1px_2px_rgba(0,0,0,0.05)] hover:bg-elevated dark:bg-white/8",
+        ghost: "text-fg-2 hover:bg-hover hover:text-fg active:bg-pressed",
+        danger: "text-danger hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]",
       },
       size: {
-        xs: "h-6 px-2 text-xs",
-        sm: "h-7 px-2.5 text-xs",
+        xs: "h-6 px-2 text-[12px]",
+        sm: "h-7 px-2.5 text-[12.5px]",
         md: "h-8 px-3 text-[13px]",
-        icon: "h-7 w-7 p-0",
+        icon: "h-7 w-7 p-0 [&_svg]:h-[15px] [&_svg]:w-[15px]",
       },
     },
     defaultVariants: {
@@ -31,6 +31,15 @@ const buttonVariants = cva(
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants>;
 
-export function Button({ className, variant, size, type = "button", ...props }: ButtonProps) {
-  return <button type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+/** Icon buttons turn their `title` into a styled tooltip instead of the slow native one. */
+export function Button({ className, variant, size, type = "button", title, ...props }: ButtonProps) {
+  const button = (
+    <button
+      type={type}
+      title={size === "icon" ? undefined : title}
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    />
+  );
+  return size === "icon" && title ? <Tip label={title}>{button}</Tip> : button;
 }

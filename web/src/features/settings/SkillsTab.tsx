@@ -78,8 +78,8 @@ export function SkillsTab() {
     <div data-testid="settings-panel-skills" className="space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">Skills</h2>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+          <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">Skills</h2>
+          <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
             Install Agent Skills or link external folders. Linked skills are disabled by default and reload live on edit.
           </p>
         </div>
@@ -96,13 +96,13 @@ export function SkillsTab() {
       </div>
 
       {conflicts.length > 0 && (
-        <div className="space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+        <div className="space-y-1.5 rounded-[12px] border border-[color-mix(in_srgb,var(--warning)_25%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-3 text-[12.5px] text-warning">
           <div className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle className="h-3.5 w-3.5" />
             <span>Skill Name Conflicts</span>
           </div>
           {conflicts.map((c) => (
-            <div key={`${c.name}-${c.shadowedDir}`} className="text-[11px]">
+            <div key={`${c.name}-${c.shadowedDir}`} className="text-[11.5px]">
               <strong>{c.name}</strong>: active from <code>{c.winnerDir}</code> ({c.winnerSource}), shadows{" "}
               <code>{c.shadowedDir}</code> ({c.shadowedSource}).
             </div>
@@ -111,11 +111,11 @@ export function SkillsTab() {
       )}
 
       {unlinkedDetected.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/65 p-3">
-          <div className="text-xs font-semibold text-[var(--text-primary)]">Detected Skill Folders</div>
+        <div className="space-y-2 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3">
+          <div className="text-[12.5px] font-semibold text-fg">Detected Skill Folders</div>
           {unlinkedDetected.map((dir) => (
-            <div key={dir} className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">{dir}</span>
+            <div key={dir} className="flex items-center justify-between gap-2 text-[12.5px]">
+              <span className="truncate font-mono text-[11.5px] text-fg-2">{dir}</span>
               <Button variant="secondary" size="xs" onClick={() => void addFolder(dir)}>
                 Link
               </Button>
@@ -126,7 +126,7 @@ export function SkillsTab() {
 
       <div className="space-y-2">
         {skills.length === 0 ? (
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/50 p-6 text-center text-xs text-[var(--text-muted)]">
+          <div className="rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-6 text-center text-[12.5px] text-fg-3">
             No skills installed or linked yet.
           </div>
         ) : (
@@ -134,22 +134,22 @@ export function SkillsTab() {
             <div
               key={skill.dir}
               data-testid={`skill-row-${skill.name}`}
-              className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/55 p-3"
+              className="flex items-start justify-between gap-3 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">{skill.name}</span>
+                  <span className="text-[12.5px] font-semibold text-fg">{skill.name}</span>
                   <Badge tone={skill.source === "installed" ? "accent" : "neutral"}>{skill.source}</Badge>
                   {skill.hasScripts && <Badge tone="warning">Has scripts</Badge>}
                 </div>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{skill.description}</p>
+                <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">{skill.description}</p>
                 {skill.compatibility && (
-                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                  <p className="mt-0.5 text-[11.5px] text-fg-3">
                     Compatibility: {skill.compatibility}
                   </p>
                 )}
                 {skill.warnings && skill.warnings.length > 0 && (
-                  <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                  <div className="mt-1 text-[11.5px] text-warning">
                     {skill.warnings.join(" · ")}
                   </div>
                 )}
@@ -176,7 +176,7 @@ export function SkillsTab() {
                         .then(() => toast.success(`Moved "${skill.name}" to Trash`))
                         .catch((err) => toast.error(err instanceof Error ? err.message : "Uninstall failed"));
                     }}
-                    className="text-red-500 hover:bg-red-500/10"
+                    className="text-danger hover:bg-[color-mix(in_srgb,var(--danger)_8%,transparent)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -192,16 +192,16 @@ export function SkillsTab() {
         )}
       </div>
 
-      <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-main)] p-4">
-        <h3 className="text-xs font-semibold text-[var(--text-primary)]">Linked Folders</h3>
+      <div className="space-y-2.5 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4">
+        <h3 className="text-[13px] font-semibold text-fg">Linked Folders</h3>
         {linkedDirs.length > 0 && (
           <div className="space-y-1.5">
             {linkedDirs.map((dir) => (
               <div
                 key={dir}
-                className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-elevated)] px-2.5 py-1.5 text-xs"
+                className="flex items-center justify-between gap-2 rounded-[8px] bg-elevated px-2.5 py-1.5 text-[12.5px]"
               >
-                <span className="truncate font-mono text-[11px] text-[var(--text-primary)]">{dir}</span>
+                <span className="truncate font-mono text-[11.5px] text-fg">{dir}</span>
                 <Button variant="ghost" size="xs" onClick={() => void removeFolder(dir)}>
                   Unlink
                 </Button>
@@ -215,7 +215,7 @@ export function SkillsTab() {
             value={newFolderPath}
             onChange={(e) => setNewFolderPath(e.target.value)}
             placeholder="~/.agents/skills"
-            className="h-8 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs"
+            className="h-8 flex-1 rounded-[8px] field px-2.5 font-mono text-[12.5px]"
           />
           <Button
             variant="secondary"
@@ -234,13 +234,13 @@ export function SkillsTab() {
           </Button>
         </div>
 
-        <div className="flex gap-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex gap-2 border-t border-line pt-3">
           <input
             type="text"
             value={installPath}
             onChange={(e) => setInstallPath(e.target.value)}
             placeholder="Path to .zip, .skill, or folder to preview install"
-            className="h-8 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs"
+            className="h-8 flex-1 rounded-[8px] field px-2.5 font-mono text-[12.5px]"
           />
           <Button variant="secondary" size="sm" disabled={!installPath.trim()} onClick={() => void handlePreviewPath()}>
             Preview Install
@@ -257,18 +257,18 @@ export function SkillsTab() {
         description="Inspect the files and script warning before copying into your installed skills directory."
       >
         {preview && (
-          <div className="space-y-3 text-xs">
-            <p className="text-[var(--text-secondary)]">{preview.data.skill.description}</p>
+          <div className="space-y-3 text-[12.5px]">
+            <p className="text-fg-2">{preview.data.skill.description}</p>
             {preview.data.hasScripts && (
-              <div className="rounded-lg bg-amber-500/12 p-2.5 text-amber-700 dark:text-amber-300">
+              <div className="rounded-[8px] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-2.5 text-warning dark:text-amber-300">
                 This skill includes executable scripts. Running scripts via <code>run_command</code> always requires your approval inside the Seatbelt sandbox.
               </div>
             )}
             <div>
-              <div className="mb-1 text-[11px] font-semibold text-[var(--text-muted)]">
+              <div className="mb-1 text-[11.5px] font-semibold text-fg-3">
                 Files ({preview.data.files.length})
               </div>
-              <pre className="max-h-40 overflow-auto rounded-lg bg-[var(--surface-elevated)] p-2 font-mono text-[11px]">
+              <pre className="max-h-40 overflow-auto rounded-[8px] bg-elevated p-2 font-mono text-[11.5px]">
                 {preview.data.files.join("\n")}
               </pre>
             </div>
