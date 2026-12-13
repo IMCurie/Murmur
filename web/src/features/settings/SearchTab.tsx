@@ -1,14 +1,27 @@
-import { KeyRound, Save } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { cn } from "../../ui/cn";
+import { Menu } from "../../ui/Menu";
+import {
+  dangerItemClass,
+  Group,
+  GroupRow,
+  IconTile,
+  RowMenu,
+  rowInputClass,
+  rowSelectClass,
+  SettingsHeader,
+  StatusText,
+} from "../../ui/Settings";
 
 const SEARCH_BACKENDS = [
-  { id: "tavily", label: "Tavily", desc: "Fast AI-native search API" },
-  { id: "exa", label: "Exa", desc: "Neural & semantic web search" },
-  { id: "brave", label: "Brave Search", desc: "Independent web search index" },
+  { id: "tavily", label: "Tavily", desc: "Search API built for agents", color: "#1f6feb" },
+  { id: "exa", label: "Exa", desc: "Neural and semantic web search", color: "#2f2f8f" },
+  { id: "brave", label: "Brave Search", desc: "Independent web index", color: "#f05a24" },
 ] as const;
 
 export function SearchTab() {
@@ -53,77 +66,69 @@ export function SearchTab() {
   };
 
   return (
-    <div data-testid="settings-panel-search" className="space-y-5">
-      <div>
-        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">Web Search</h2>
-        <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
-          Models with native web search use their built-in tool automatically. Configure a fallback search backend for all other models (e.g. Ollama, DeepSeek).
-        </p>
-      </div>
+    <div data-testid="settings-panel-search">
+      <SettingsHeader
+        title="Web Search"
+        description="Models with built-in search use it automatically. Others, such as Ollama or DeepSeek, search through the fallback backend you pick here."
+      />
 
-      <label className="block space-y-1 text-[12.5px]">
-        <span className="font-medium text-fg-2">Active Fallback Backend</span>
-        <select
-          value={backend}
-          onChange={(e) => setBackend(e.target.value)}
-          className="h-8 w-full max-w-xs rounded-[8px] field px-2.5 text-[12.5px] text-fg"
-        >
-          <option value="">Disabled</option>
-          {SEARCH_BACKENDS.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Group>
+        <GroupRow title="Fallback backend" detail="Used only by models without native search.">
+          <select
+            aria-label="Active Fallback Backend"
+            value={backend}
+            onChange={(e) => setBackend(e.target.value)}
+            className={rowSelectClass}
+          >
+            <option value="">Off</option>
+            {SEARCH_BACKENDS.map((b) => (
+              <option key={b.id} value={b.id} disabled={!searchKeyConfigured[b.id] && !keys[b.id]?.trim()}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        </GroupRow>
+      </Group>
 
-      <div className="space-y-3">
+      <Group title="API Keys" footer="Keys are stored in your macOS Keychain. Paste a new key to replace the saved one.">
         {SEARCH_BACKENDS.map((b) => {
           const configured = Boolean(searchKeyConfigured[b.id]);
           return (
-            <div
+            <GroupRow
               key={b.id}
-              className="space-y-2 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3.5"
+              data-testid={`search-backend-${b.id}`}
+              icon={<IconTile color={b.color}>{b.label.slice(0, 1)}</IconTile>}
+              title={b.label}
+              tags={backend === b.id && <Badge tone="accent">In use</Badge>}
+              detail={configured ? <StatusText tone="success">Key saved</StatusText> : b.desc}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[12.5px] font-semibold text-fg">{b.label}</span>
-                    {configured ? (
-                      <Badge tone="success">
-                        <KeyRound className="h-2.5 w-2.5" />
-                        Configured
-                      </Badge>
-                    ) : (
-                      <Badge tone="neutral">Not configured</Badge>
-                    )}
-                  </div>
-                  <div className="text-[11.5px] text-fg-3">{b.desc}</div>
-                </div>
-                {configured && (
-                  <Button variant="ghost" size="xs" onClick={() => void handleClearKey(b.id)}>
-                    Clear Key
-                  </Button>
-                )}
-              </div>
-
               <input
                 type="password"
+                aria-label={`${b.label} API key`}
                 value={keys[b.id] ?? ""}
                 onChange={(e) => setKeys((prev) => ({ ...prev, [b.id]: e.target.value }))}
-                placeholder={configured ? "Paste new key to replace existing…" : `Paste ${b.label} API key…`}
+                placeholder={configured ? "••••••••" : "Paste API key"}
                 autoComplete="off"
-                className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px] text-fg"
+                className={cn(rowInputClass, "w-[200px] font-mono placeholder:font-sans")}
               />
-            </div>
+              {configured ? (
+                <RowMenu label={`More actions for ${b.label}`}>
+                  <Menu.Item className={dangerItemClass} onClick={() => void handleClearKey(b.id)}>
+                    <Trash2 className="h-4 w-4" />
+                    Remove Key
+                  </Menu.Item>
+                </RowMenu>
+              ) : (
+                <span aria-hidden className="w-7" />
+              )}
+            </GroupRow>
           );
         })}
-      </div>
+      </Group>
 
       <div className="flex justify-end">
         <Button variant="primary" size="sm" disabled={saving} onClick={() => void handleSave()}>
-          <Save className="h-3.5 w-3.5" />
-          {saving ? "Saving…" : "Save Search Settings"}
+          {saving ? "Saving…" : "Save Changes"}
         </Button>
       </div>
     </div>

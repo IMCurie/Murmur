@@ -1,12 +1,11 @@
-import { CheckCircle2, MoreHorizontal, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { CheckCircle2, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { ProviderKind } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { Button } from "../../ui/Button";
-import { cn } from "../../ui/cn";
-import { Menu, MenuPopup, MenuSeparator, menuItemClass } from "../../ui/Menu";
-import { Group, GroupRow, IconTile, SettingsHeader } from "../../ui/Settings";
+import { Menu, MenuSeparator, menuItemClass } from "../../ui/Menu";
+import { dangerItemClass, Group, GroupBody, GroupRow, IconTile, RowMenu, SettingsHeader } from "../../ui/Settings";
 
 const KIND_COLOR: Partial<Record<ProviderKind, string>> = {
   anthropic: "#c96442",
@@ -133,29 +132,21 @@ export function ProvidersTab() {
               <Button variant="ghost" size="sm" onClick={() => startEdit(p)}>
                 Edit
               </Button>
-              <Menu.Root>
-                <Menu.Trigger
-                  aria-label={`More actions for ${p.name}`}
-                  className="focus-ring macos-no-drag flex h-7 w-7 cursor-default items-center justify-center rounded-[7px] text-fg-3 transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-pressed data-[popup-open]:text-fg"
+              <RowMenu label={`More actions for ${p.name}`}>
+                <Menu.Item className={menuItemClass} onClick={() => void handleValidate(p.id)}>
+                  <ShieldCheck className="h-4 w-4 text-fg-3" />
+                  Validate Connection
+                </Menu.Item>
+                <MenuSeparator />
+                <Menu.Item
+                  aria-label={`Delete provider ${p.name}`}
+                  className={dangerItemClass}
+                  onClick={() => void handleDelete(p.id)}
                 >
-                  <MoreHorizontal className="h-4 w-4" />
-                </Menu.Trigger>
-                <MenuPopup align="end">
-                  <Menu.Item className={menuItemClass} onClick={() => void handleValidate(p.id)}>
-                    <ShieldCheck className="h-4 w-4 text-fg-3" />
-                    Validate Connection
-                  </Menu.Item>
-                  <MenuSeparator />
-                  <Menu.Item
-                    aria-label={`Delete provider ${p.name}`}
-                    className={cn(menuItemClass, "text-danger data-[highlighted]:bg-danger")}
-                    onClick={() => void handleDelete(p.id)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Remove Provider
-                  </Menu.Item>
-                </MenuPopup>
-              </Menu.Root>
+                  <Trash2 className="h-4 w-4" />
+                  Remove Provider
+                </Menu.Item>
+              </RowMenu>
             </GroupRow>
           ))}
         </Group>
@@ -171,7 +162,7 @@ export function ProvidersTab() {
           )
         }
       >
-      <div className="space-y-3 p-4">
+        <GroupBody>
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1 text-[12.5px]">
             <span className="text-fg-3">Kind</span>
@@ -254,7 +245,7 @@ export function ProvidersTab() {
             {saving ? "Saving…" : editingId ? "Save Changes" : "Add Provider"}
           </Button>
         </div>
-      </div>
+        </GroupBody>
       </Group>
     </div>
   );

@@ -44,6 +44,13 @@ const scenes = {
     await page.waitForTimeout(900);
   },
 };
+for (const tab of ["general", "mcp", "skills", "search"]) {
+  scenes[`settings-${tab}`] = async (page) => {
+    await scenes.settings(page);
+    await page.getByTestId(`settings-tab-${tab}`).click();
+    await page.waitForTimeout(400);
+  };
+}
 
 const only = process.env.SCENES?.split(",");
 const browser = await webkit.launch();
