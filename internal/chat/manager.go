@@ -37,6 +37,8 @@ type RunManager struct {
 	onRunState            func(domain.ConversationID, domain.RunState)
 	onConversationChanged func(domain.ConversationID)
 
+	stopMu sync.Mutex
+
 	mu             sync.RWMutex
 	rootCtx        context.Context
 	rootCancel     context.CancelFunc
@@ -46,6 +48,7 @@ type RunManager struct {
 	sessionAllowed map[domain.ConversationID]map[string]bool
 	titleInFlight  map[domain.ConversationID]struct{}
 
+	runWG   sync.WaitGroup
 	titleWG sync.WaitGroup
 }
 
@@ -159,6 +162,7 @@ func (m *RunManager) Start(ctx context.Context, req StartRequest) (*Run, error) 
 
 	delete(m.starting, req.ConversationID)
 	m.runs[req.ConversationID] = run
+	m.runWG.Add(1)
 	committed = true
 	m.mu.Unlock()
 
@@ -204,6 +208,9 @@ func (m *RunManager) StopAndWait(id domain.ConversationID) {
 }
 
 func (m *RunManager) StopAll() {
+	m.stopMu.Lock()
+	defer m.stopMu.Unlock()
+
 	m.mu.Lock()
 	m.stopping = true
 	m.rootCancel()
@@ -216,6 +223,7 @@ func (m *RunManager) StopAll() {
 	for _, r := range active {
 		r.stop()
 	}
+	m.runWG.Wait()
 	for _, r := range active {
 		<-r.Done()
 	}
@@ -459,15 +467,18 @@ func (m *RunManager) prepareSubmit(ctx context.Context, req StartRequest) (domai
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: insert assistant message: %w", err)
 	}
 	if err := m.store.UpdateActiveLeaf(ctx, req.ConversationID, &assistantMsg.ID); err != nil {
+		m.rollbackStreamingStatus(assistantMsg, TriggerSubmit)
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: update active leaf: %w", err)
 	}
 
 	conv, err := m.store.GetConversation(ctx, req.ConversationID)
 	if err != nil {
+		m.rollbackStreamingStatus(assistantMsg, TriggerSubmit)
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: load conversation: %w", err)
 	}
 	branch, err := m.store.GetBranch(ctx, req.ConversationID, parentID)
 	if err != nil {
+		m.rollbackStreamingStatus(assistantMsg, TriggerSubmit)
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: load branch: %w", err)
 	}
 	return conv, assistantMsg, branch, nil
@@ -503,17 +514,20 @@ func (m *RunManager) prepareRegenerate(ctx context.Context, req StartRequest) (d
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: insert regenerated message: %w", err)
 	}
 	if err := m.store.UpdateActiveLeaf(ctx, req.ConversationID, &assistantMsg.ID); err != nil {
+		m.rollbackStreamingStatus(assistantMsg, TriggerRegenerate)
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: update active leaf: %w", err)
 	}
 
 	conv, err := m.store.GetConversation(ctx, req.ConversationID)
 	if err != nil {
+		m.rollbackStreamingStatus(assistantMsg, TriggerRegenerate)
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: load conversation: %w", err)
 	}
 	var branch []domain.Message
 	if target.ParentID != nil {
 		branch, err = m.store.GetBranch(ctx, req.ConversationID, *target.ParentID)
 		if err != nil {
+			m.rollbackStreamingStatus(assistantMsg, TriggerRegenerate)
 			return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: load branch: %w", err)
 		}
 	}
@@ -567,6 +581,7 @@ func (m *RunManager) prepareContinue(ctx context.Context, req StartRequest) (dom
 	if existing.ParentID != nil {
 		branch, err = m.store.GetBranch(ctx, req.ConversationID, *existing.ParentID)
 		if err != nil {
+			m.rollbackStreamingStatus(existing, TriggerContinue)
 			return domain.Conversation{}, domain.Message{}, nil, domain.ModelRef{}, nil, fmt.Errorf("chat: load branch: %w", err)
 		}
 	}

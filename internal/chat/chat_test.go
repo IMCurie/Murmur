@@ -584,7 +584,10 @@ func TestMaxStepsCap(t *testing.T) {
 			_ = emit(stream.ToolInputAvailableChunk{ToolCallID: fmt.Sprintf("c-%d", n), ToolName: tools.NameWebFetch, Input: in})
 			return provider.StepResult{Finish: provider.FinishToolCalls}, nil
 		},
-		func(_ context.Context, _ provider.StepRequest, emit func(stream.Chunk) error) (provider.StepResult, error) {
+		func(_ context.Context, req provider.StepRequest, _ func(stream.Chunk) error) (provider.StepResult, error) {
+			if strings.Contains(req.System, "title") {
+				return provider.StepResult{Finish: provider.FinishStop}, nil
+			}
 			t.Errorf("step 3 should never execute when maxSteps=2")
 			return provider.StepResult{Finish: provider.FinishStop}, nil
 		},
@@ -1627,5 +1630,91 @@ func TestMCPToolWrappingApprovalAndTruncation(t *testing.T) {
 	msg2, err := env.store.GetMessage(ctx, r1.MessageID())
 	if err != nil || msg2.Status != domain.StatusComplete {
 		t.Fatalf("expected StatusComplete after MCP continuation, got status=%q err=%v (%s)", msg2.Status, err, msg2.ErrorText)
+	}
+}
+
+func TestStopAllDuringCompletionDrainsTitleAndConcurrentCalls(t *testing.T) {
+	for iter := range 5 {
+		t.Run(fmt.Sprintf("iter-%d", iter), func(t *testing.T) {
+			env := newTestEnv(t)
+			ctx := context.Background()
+
+			var stopAllReturned atomic.Bool
+			var titleRanAfterStop atomic.Bool
+			var convChangedAfterStop atomic.Bool
+			var mgr *chat.RunManager
+
+			mgr = env.newManager(chat.Config{
+				AdapterFactory: func(domain.ProviderConfig, string) (provider.Adapter, error) {
+					return newScriptedAdapter(func(stepCtx context.Context, req provider.StepRequest, emit func(stream.Chunk) error) (provider.StepResult, error) {
+						if strings.Contains(req.System, "title") {
+							if stopAllReturned.Load() {
+								titleRanAfterStop.Store(true)
+							}
+							select {
+							case <-stepCtx.Done():
+								return provider.StepResult{}, stepCtx.Err()
+							case <-time.After(150 * time.Millisecond):
+								if stopAllReturned.Load() {
+									titleRanAfterStop.Store(true)
+								}
+								_ = emitText(emit, "t", "Late Title")
+								return provider.StepResult{Finish: provider.FinishStop}, nil
+							}
+						}
+						_ = emitText(emit, "r", "Completed answer")
+						return provider.StepResult{Finish: provider.FinishStop}, nil
+					}), nil
+				},
+				OnRunState: func(_ domain.ConversationID, st domain.RunState) {
+					if st == domain.RunComplete {
+						var wg sync.WaitGroup
+						for range 3 {
+							wg.Add(1)
+							go func() {
+								defer wg.Done()
+								mgr.StopAll()
+							}()
+						}
+						mgr.StopAll()
+						wg.Wait()
+						stopAllReturned.Store(true)
+					}
+				},
+				OnConversationChanged: func(domain.ConversationID) {
+					if stopAllReturned.Load() {
+						convChangedAfterStop.Store(true)
+					}
+				},
+			})
+
+			convID := domain.NewConversationID()
+			run, err := mgr.Start(ctx, chat.StartRequest{
+				ConversationID: convID,
+				Trigger:        chat.TriggerSubmit,
+				UserMessage:    &chat.UserInput{ID: domain.NewMessageID(), Text: "Shutdown race test"},
+				Model:          env.model,
+			})
+			if err != nil {
+				t.Fatalf("start: %v", err)
+			}
+			<-run.Done()
+
+			if !stopAllReturned.Load() {
+				t.Fatalf("expected StopAll to run in OnRunState(RunComplete)")
+			}
+
+			if err := env.store.Close(); err != nil {
+				t.Fatalf("close store after StopAll: %v", err)
+			}
+
+			time.Sleep(50 * time.Millisecond)
+			if titleRanAfterStop.Load() {
+				t.Fatalf("title generation ran after StopAll returned")
+			}
+			if convChangedAfterStop.Load() {
+				t.Fatalf("OnConversationChanged fired after StopAll returned")
+			}
+		})
 	}
 }

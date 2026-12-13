@@ -28,13 +28,6 @@ func (m *RunManager) maybeGenerateTitle(
 		return
 	}
 
-	checkCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	conv, err := m.store.GetConversation(checkCtx, convID)
-	cancel()
-	if err != nil || !isDefaultTitle(conv.Title) {
-		return
-	}
-
 	m.mu.Lock()
 	if m.stopping {
 		m.mu.Unlock()
@@ -69,6 +62,13 @@ func (m *RunManager) generateTitle(
 	userText string,
 	assistantText string,
 ) {
+	if ctx.Err() != nil {
+		return
+	}
+	conv, err := m.store.GetConversation(ctx, convID)
+	if err != nil || !isDefaultTitle(conv.Title) {
+		return
+	}
 	titleModel := m.pickTitleModel(ctx, currentModel)
 	adapter, err := m.newAdapter(ctx, titleModel.Provider)
 	if err != nil {
@@ -118,7 +118,7 @@ func (m *RunManager) generateTitle(
 		return
 	}
 
-	conv, err := m.store.GetConversation(ctx, convID)
+	conv, err = m.store.GetConversation(ctx, convID)
 	if err != nil || !isDefaultTitle(conv.Title) {
 		return
 	}

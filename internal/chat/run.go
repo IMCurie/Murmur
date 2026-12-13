@@ -41,9 +41,10 @@ type Run struct {
 	assembler     *stream.Assembler
 	usage         domain.Usage
 
-	ctx    context.Context
-	cancel context.CancelFunc
-	done   chan struct{}
+	ctx       context.Context
+	cancel    context.CancelFunc
+	done      chan struct{}
+	runWGOnce sync.Once
 
 	stateMu sync.RWMutex
 	state   domain.RunState
@@ -193,30 +194,39 @@ func (r *Run) flush(status domain.MessageStatus, errorText string) {
 	r.lastFlush = time.Now()
 }
 
+func (r *Run) markRunDone() {
+	r.runWGOnce.Do(func() {
+		r.manager.runWG.Done()
+	})
+}
+
 func (r *Run) finalize(status domain.MessageStatus, runState domain.RunState, errorText string, err error) {
 	if err != nil {
 		r.setErr(err)
 	}
 	r.flush(status, errorText)
 
-	r.stateMu.Lock()
-	r.state = runState
-	r.stateMu.Unlock()
-
-	r.manager.removeRun(r.convID, r)
-	if r.manager.onRunState != nil {
-		r.manager.onRunState(r.convID, runState)
-	}
-	r.closeSubscribers()
-
 	if status == domain.StatusComplete {
 		userText := extractFirstUserText(r.prefixBranch)
 		assistantText := joinTextParts(r.assembler.Parts())
 		r.manager.maybeGenerateTitle(r.convID, r.model, userText, assistantText)
 	}
+
+	r.stateMu.Lock()
+	r.state = runState
+	r.stateMu.Unlock()
+
+	r.manager.removeRun(r.convID, r)
+	r.markRunDone()
+
+	if r.manager.onRunState != nil {
+		r.manager.onRunState(r.convID, runState)
+	}
+	r.closeSubscribers()
 }
 
 func (r *Run) execute() {
+	defer r.markRunDone()
 	defer close(r.done)
 	defer r.cancel()
 
@@ -479,8 +489,18 @@ func (r *Run) executeTools(calls []domain.ToolPart) {
 		wg.Add(1)
 		go func(idx int, tp domain.ToolPart) {
 			defer wg.Done()
-			sem <- struct{}{}
+			select {
+			case sem <- struct{}{}:
+			case <-r.ctx.Done():
+				results[idx] = toolExecResult{err: r.ctx.Err()}
+				return
+			}
 			defer func() { <-sem }()
+
+			if err := r.ctx.Err(); err != nil {
+				results[idx] = toolExecResult{err: err}
+				return
+			}
 
 			t, ok := r.toolbox.registry.Get(tp.ToolName)
 			if !ok {
