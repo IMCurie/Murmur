@@ -1,1 +1,195 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@source "../node_modules/streamdown/dist/*.js";
+
+:root {
+  --mygo-accent: #007aff;
+  --surface-main: #ffffff;
+  --surface-elevated: #f5f5f7;
+  --surface-sidebar: rgba(245, 245, 247, 0.72);
+  --surface-user-bubble: #f2f3f5;
+  --border-subtle: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.14);
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-muted: #86868b;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-main: #1c1c1e;
+    --surface-elevated: #262629;
+    --surface-sidebar: rgba(28, 28, 30, 0.64);
+    --surface-user-bubble: #2c2c2e;
+    --border-subtle: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text-primary: #f5f5f7;
+    --text-secondary: #a1a1a6;
+    --text-muted: #8e8e93;
+  }
+}
+
+html[data-reduce-transparency="true"] {
+  --surface-sidebar: var(--surface-elevated);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text-primary);
+  background: transparent;
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.macos-drag {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.macos-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.vibrancy-sidebar {
+  background: var(--surface-sidebar);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+}
+
+.accent-bg {
+  background-color: var(--mygo-accent);
+}
+
+.accent-text {
+  color: var(--mygo-accent);
+}
+
+.accent-ring:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--mygo-accent) 65%, transparent);
+  outline-offset: 1px;
+}
+
+.prose-chat {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+
+.prose-chat p {
+  margin: 0.6em 0;
+}
+
+.prose-chat p:first-child {
+  margin-top: 0;
+}
+
+.prose-chat p:last-child {
+  margin-bottom: 0;
+}
+
+.prose-chat pre {
+  border-radius: 10px;
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+.prose-chat :not(pre) > code {
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+  border-radius: 5px;
+  padding: 0.12em 0.35em;
+  font-size: 0.88em;
+}
+
+.prose-chat ul,
+.prose-chat ol {
+  margin: 0.5em 0;
+  padding-left: 1.4em;
+}
+
+.prose-chat ul {
+  list-style-type: disc;
+}
+
+.prose-chat ol {
+  list-style-type: decimal;
+}
+
+.prose-chat blockquote {
+  border-left: 2.5px solid var(--border-strong);
+  padding-left: 0.9em;
+  margin: 0.7em 0;
+  color: var(--text-secondary);
+}
+
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 1em 0 0.45em;
+}
+
+.prose-chat h1 {
+  font-size: 1.35em;
+}
+
+.prose-chat h2 {
+  font-size: 1.18em;
+}
+
+.prose-chat h3 {
+  font-size: 1.05em;
+}
+
+.prose-chat table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.75em 0;
+  font-size: 13px;
+}
+
+.prose-chat th,
+.prose-chat td {
+  border: 1px solid var(--border-subtle);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.prose-chat th {
+  background: var(--surface-elevated);
+  font-weight: 600;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 32%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-muted) 52%, transparent);
+  background-clip: padding-box;
+}
