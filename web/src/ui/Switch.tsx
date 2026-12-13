@@ -17,15 +17,15 @@ export function Switch({ checked, onCheckedChange, disabled, "aria-label": ariaL
       disabled={disabled}
       aria-label={ariaLabel}
       className={cn(
-        "macos-no-drag relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-150 focus-visible:outline-none accent-ring disabled:opacity-45",
-        checked ? "accent-bg" : "bg-black/15 dark:bg-white/20",
+        "macos-no-drag focus-ring relative inline-flex h-[18px] w-8 shrink-0 cursor-default items-center rounded-full transition-colors duration-200 ease-out disabled:opacity-40",
+        checked ? "bg-accent" : "bg-[rgba(30,26,20,0.14)] dark:bg-white/18",
         className,
       )}
     >
       <BaseSwitch.Thumb
         className={cn(
-          "pointer-events-none block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150",
-          checked ? "translate-x-4" : "translate-x-0.5",
+          "pointer-events-none block h-[14px] w-[14px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2),0_0_0_0.5px_rgba(0,0,0,0.06)] transition-transform duration-200 ease-[var(--ease-out)]",
+          checked ? "translate-x-[16px]" : "translate-x-[2px]",
         )}
       />
     </BaseSwitch.Root>

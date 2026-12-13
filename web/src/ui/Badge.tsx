@@ -3,15 +3,15 @@ import type { HTMLAttributes } from "react";
 import { cn } from "./cn";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-tight",
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-[1px] text-[11.5px] font-medium leading-[18px] [&_svg]:h-3 [&_svg]:w-3",
   {
     variants: {
       tone: {
-        neutral: "bg-black/5 dark:bg-white/10 text-[var(--text-secondary)]",
-        accent: "bg-[color-mix(in_srgb,var(--mygo-accent)_14%,transparent)] text-[var(--mygo-accent)]",
-        success: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
-        warning: "bg-amber-500/14 text-amber-700 dark:text-amber-400",
-        danger: "bg-red-500/12 text-red-700 dark:text-red-400",
+        neutral: "bg-sunken text-fg-2",
+        accent: "bg-accent-soft text-accent",
+        success: "bg-[color-mix(in_srgb,var(--success)_12%,transparent)] text-success",
+        warning: "bg-[color-mix(in_srgb,var(--warning)_14%,transparent)] text-warning",
+        danger: "bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-danger",
       },
     },
     defaultVariants: {

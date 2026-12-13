@@ -3,13 +3,13 @@ import NumberFlow from "@number-flow/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   Globe,
   Pencil,
   RotateCcw,
-  SlidersHorizontal,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -25,7 +25,10 @@ import { useSidebarStore } from "../../stores/sidebarStore";
 import { useUIStore, type SettingsTab } from "../../stores/uiStore";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { Tip } from "../../ui/Tooltip";
+import { cn } from "../../ui/cn";
 import { ModalDialog } from "../../ui/Dialog";
+import { Menu, MenuGroupLabel, MenuPopup, menuItemClass } from "../../ui/Menu";
 import { Composer, type ComposerSubmitPayload } from "../composer/Composer";
 import { OnboardingCard } from "./OnboardingCard";
 import { SourcesDrawer } from "./SourcesDrawer";
@@ -72,11 +75,11 @@ export function ThreadView({ conversationId, isDraft, onOpenSettingsTab }: Threa
   const [branches, setBranches] = useState<Record<string, BranchSiblings>>({});
   const [metaById, setMetaById] = useState<Record<string, MessageDTO>>({});
   const [systemPrompt, setSystemPrompt] = useState("");
-  const [systemPromptOpen, setSystemPromptOpen] = useState(false);
+  const systemPromptOpen = useUIStore((s) => s.systemPromptOpen);
+  const setSystemPromptOpen = useUIStore((s) => s.setSystemPromptOpen);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [regenModelMenuId, setRegenModelMenuId] = useState<string | null>(null);
 
   const runOptionsRef = useRef<RunOptions>({});
   const selectedModelRef = useRef<ModelRef | null>(selectedModel);
@@ -176,7 +179,6 @@ export function ThreadView({ conversationId, isDraft, onOpenSettingsTab }: Threa
     hydratedConversationRef.current = conversationId;
     seenArtifactsRef.current.clear();
     setEditingMessageId(null);
-    setRegenModelMenuId(null);
     setSourcesDrawerMessageId(null);
     if (isDraft) {
       setMessages([]);
@@ -318,7 +320,6 @@ export function ThreadView({ conversationId, isDraft, onOpenSettingsTab }: Threa
   };
 
   const handleRegenerate = async (assistantMessageId: string, overrideModel?: ModelRef) => {
-    setRegenModelMenuId(null);
     if (overrideModel) {
       setSelectedModel(overrideModel);
     }
@@ -367,262 +368,236 @@ export function ThreadView({ conversationId, isDraft, onOpenSettingsTab }: Threa
     return target ? extractSources(target.parts ?? []) : [];
   }, [messages, sourcesDrawerMessageId]);
 
-  return (
-    <div className="relative flex min-w-0 flex-1 flex-col bg-[var(--surface-main)]">
-      {!isDraft && (
-        <div className="flex items-center justify-end border-b border-[var(--border-subtle)]/60 px-4 py-1">
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => setSystemPromptOpen(true)}
-            className="text-[11px] text-[var(--text-muted)]"
-          >
-            <SlidersHorizontal className="h-3 w-3" />
-            <span>System Prompt</span>
-          </Button>
-        </div>
-      )}
+  const composer = (
+    <Composer
+      modelInfo={modelInfo}
+      hasFallbackSearch={hasFallbackSearch}
+      isStreaming={isStreaming}
+      disabled={!selectedModel}
+      onSubmit={handleSubmit}
+      onStop={() => {
+        void stop();
+      }}
+    />
+  );
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {messages.length === 0 ? (
-          <div className="flex min-h-full items-center justify-center">
+  return (
+    <div className="relative flex min-w-0 flex-1 flex-col bg-main">
+      {messages.length === 0 ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-[12vh]">
+          <div className="w-full max-w-[720px]">
+            <Greeting />
+            {composer}
             <OnboardingCard onOpenSettingsTab={onOpenSettingsTab} />
           </div>
-        ) : (
-          <div
-            data-testid="message-list"
-            className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-6"
-          >
-            {messages.map((msg, idx) => {
-              const isUser = msg.role === "user";
-              const isLast = idx === messages.length - 1;
-              const branch = branches[msg.id];
-              const dto = metaById[msg.id];
-              const sources = extractSources(msg.parts ?? []);
-              const isEditing = editingMessageId === msg.id;
+        </div>
+      ) : (
+        <>
+          <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto">
+            <div data-testid="message-list" className="mx-auto flex w-full max-w-[740px] flex-col gap-9 px-8 pb-10 pt-6">
+              {messages.map((msg, idx) => {
+                const isUser = msg.role === "user";
+                const isLast = idx === messages.length - 1;
+                const branch = branches[msg.id];
+                const dto = metaById[msg.id];
+                const sources = extractSources(msg.parts ?? []);
+                const isEditing = editingMessageId === msg.id;
+                const busy = isLast && isStreaming;
 
-              return (
-                <motion.article
-                  key={msg.id}
-                  data-testid={`message-${msg.role}-${idx}`}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.16, ease: "easeOut" }}
-                  className={isUser ? "group flex flex-col items-end" : "group flex flex-col items-start"}
-                >
-                  {isUser ? (
-                    <div className="max-w-[85%] rounded-2xl bg-[var(--surface-user-bubble)] px-4 py-2.5 text-[14.5px] leading-relaxed text-[var(--text-primary)]">
-                      {isEditing ? (
-                        <div className="min-w-[280px] space-y-2">
+                return (
+                  <motion.article
+                    key={msg.id}
+                    data-testid={`message-${msg.role}-${idx}`}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ type: "spring", bounce: 0, duration: 0.35 }}
+                    className={cn("group relative flex flex-col", isUser ? "items-end" : "items-start")}
+                  >
+                    {isUser ? (
+                      isEditing ? (
+                        <div className="w-full max-w-[85%] rounded-[18px] bg-raised p-3 shadow-composer">
                           <textarea
                             autoFocus
                             value={editingText}
                             onChange={(e) => setEditingText(e.target.value)}
                             rows={3}
-                            className="w-full resize-y rounded-lg border border-[var(--border-strong)] bg-[var(--surface-main)] p-2 text-sm text-[var(--text-primary)] focus:outline-none"
+                            className="w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed text-fg outline-none"
                           />
-                          <div className="flex justify-end gap-1.5">
-                            <Button variant="ghost" size="xs" onClick={() => setEditingMessageId(null)}>
+                          <div className="mt-2 flex justify-end gap-1.5">
+                            <Button variant="ghost" size="sm" onClick={() => setEditingMessageId(null)}>
                               Cancel
                             </Button>
-                            <Button variant="primary" size="xs" onClick={() => void handleSaveEdit(msg, idx)}>
+                            <Button variant="primary" size="sm" onClick={() => void handleSaveEdit(msg, idx)}>
                               Save & Send
                             </Button>
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-1.5 whitespace-pre-wrap">
-                          {(msg.parts ?? []).map((part, pIdx) =>
-                            renderMessagePart(part, `${msg.id}-${pIdx}`, {
-                              conversationId,
-                              messageId: msg.id,
-                              isStreaming: false,
-                              sources: [],
-                            }),
-                          )}
+                        <div className="max-w-[80%] rounded-[18px] bg-[var(--surface-user-bubble)] px-4 py-2.5 text-[15px] leading-[1.6] tracking-[-0.006em] text-fg">
+                          <div className="space-y-2 whitespace-pre-wrap break-words">
+                            {(msg.parts ?? []).map((part, pIdx) =>
+                              renderMessagePart(part, `${msg.id}-${pIdx}`, {
+                                conversationId,
+                                messageId: msg.id,
+                                isStreaming: false,
+                                sources: [],
+                              }),
+                            )}
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="w-full min-w-0">
-                      {(msg.parts ?? []).map((part, pIdx) =>
-                        renderMessagePart(part, `${msg.id}-${pIdx}`, {
-                          conversationId,
-                          messageId: msg.id,
-                          isStreaming: isLast && isStreaming,
-                          sources,
-                          onApproveTool: handleApproveTool,
-                          onOpenArtifact: (art) => openArtifact(art),
-                          onOpenMCPApp: (app) => openMCPApp(app),
-                        }),
-                      )}
+                      )
+                    ) : (
+                      <div className="w-full min-w-0">
+                        {(msg.parts ?? []).map((part, pIdx) =>
+                          renderMessagePart(part, `${msg.id}-${pIdx}`, {
+                            conversationId,
+                            messageId: msg.id,
+                            isStreaming: busy,
+                            sources,
+                            onApproveTool: handleApproveTool,
+                            onOpenArtifact: (art) => openArtifact(art),
+                            onOpenMCPApp: (app) => openMCPApp(app),
+                          }),
+                        )}
 
-                      {dto?.status === "aborted" && (
-                        <div className="mt-2">
-                          <Badge tone="neutral">Stopped</Badge>
-                        </div>
-                      )}
+                        {busy && (msg.parts ?? []).length === 0 && (
+                          <div className="text-shimmer text-[14px] font-medium">Thinking…</div>
+                        )}
 
-                      {dto?.status === "error" && dto.errorText && (
-                        <div className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
-                          {dto.errorText}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                        {dto?.status === "aborted" && (
+                          <div className="mt-3 text-[12px] text-fg-3">Stopped</div>
+                        )}
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                    {branch && branch.total > 1 && (
-                      <div
-                        data-testid={`branch-switcher-${msg.id}`}
-                        className="inline-flex items-center gap-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-1 py-0.5 text-[11px] text-[var(--text-secondary)]"
-                      >
-                        <button
-                          type="button"
-                          aria-label="Previous branch"
-                          disabled={branch.currentIndex <= 0}
-                          onClick={() => {
-                            const target = branch.siblingIds[branch.currentIndex - 1];
-                            if (target) void handleSwitchBranch(target);
-                          }}
-                          className="cursor-pointer rounded p-0.5 hover:bg-black/5 disabled:opacity-35 dark:hover:bg-white/10"
-                        >
-                          <ChevronLeft className="h-3 w-3" />
-                        </button>
-                        <span className="px-1 font-mono text-[10.5px]">
-                          {branch.currentIndex + 1}/{branch.total}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="Next branch"
-                          disabled={branch.currentIndex >= branch.total - 1}
-                          onClick={() => {
-                            const target = branch.siblingIds[branch.currentIndex + 1];
-                            if (target) void handleSwitchBranch(target);
-                          }}
-                          className="cursor-pointer rounded p-0.5 hover:bg-black/5 disabled:opacity-35 dark:hover:bg-white/10"
-                        >
-                          <ChevronRight className="h-3 w-3" />
-                        </button>
+                        {dto?.status === "error" && dto.errorText && (
+                          <ErrorNote>{dto.errorText}</ErrorNote>
+                        )}
                       </div>
                     )}
 
-                    {isUser && !isEditing && (
-                      <button
-                        type="button"
-                        aria-label="Edit message"
-                        onClick={() => {
-                          setEditingMessageId(msg.id);
-                          setEditingText(messageTextContent(msg));
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 opacity-0 transition-opacity hover:bg-black/5 hover:text-[var(--text-primary)] group-hover:opacity-100 dark:hover:bg-white/8"
+                    {!isEditing && !busy && dto?.status !== "awaiting-approval" && (
+                      <div
+                        className={cn(
+                          "flex h-7 items-center gap-0.5 text-fg-3 transition-opacity duration-150",
+                          isUser ? "absolute right-0 top-full -mr-1.5 mt-1" : "-ml-1.5 mt-1.5",
+                          isLast || (branch && branch.total > 1) ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                        )}
                       >
-                        <Pencil className="h-3 w-3" />
-                        <span>Edit</span>
-                      </button>
-                    )}
-
-                    {!isUser && !(isLast && isStreaming) && (
-                      <>
-                        <button
-                          type="button"
-                          aria-label="Copy reply"
-                          onClick={() => void handleCopy(msg)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 hover:bg-black/5 hover:text-[var(--text-primary)] dark:hover:bg-white/8"
-                        >
-                          {copiedId === msg.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                          <span>{copiedId === msg.id ? "Copied" : "Copy"}</span>
-                        </button>
-
-                        <div className="relative">
-                          <button
-                            type="button"
-                            aria-label="Regenerate reply"
-                            onClick={() => void handleRegenerate(msg.id)}
-                            onContextMenu={(e) => {
-                              e.preventDefault();
-                              setRegenModelMenuId((cur) => (cur === msg.id ? null : msg.id));
-                            }}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 hover:bg-black/5 hover:text-[var(--text-primary)] dark:hover:bg-white/8"
+                        {branch && branch.total > 1 && (
+                          <div
+                            data-testid={`branch-switcher-${msg.id}`}
+                            className="mr-1 inline-flex items-center text-[12px] text-fg-2"
                           >
-                            <RotateCcw className="h-3 w-3" />
-                            <span>Regenerate</span>
-                          </button>
-                          {enabledModels.length > 1 && (
-                            <button
-                              type="button"
-                              aria-label="Regenerate with another model"
-                              onClick={() => setRegenModelMenuId((cur) => (cur === msg.id ? null : msg.id))}
-                              className="ml-0.5 cursor-pointer rounded px-1 py-0.5 hover:bg-black/5 hover:text-[var(--text-primary)] dark:hover:bg-white/8"
+                            <ActionButton
+                              label="Previous branch"
+                              disabled={branch.currentIndex <= 0}
+                              onClick={() => {
+                                const target = branch.siblingIds[branch.currentIndex - 1];
+                                if (target) void handleSwitchBranch(target);
+                              }}
                             >
-                              ▾
-                            </button>
-                          )}
-                          {regenModelMenuId === msg.id && (
-                            <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-main)] p-1 shadow-xl">
-                              {enabledModels.map((m) => (
-                                <button
-                                  key={`${m.ref.provider}:${m.ref.model}`}
-                                  type="button"
-                                  onClick={() => void handleRegenerate(msg.id, m.ref)}
-                                  className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10"
-                                >
-                                  <span className="truncate">{m.displayName}</span>
-                                  <span className="text-[10px] text-[var(--text-muted)]">{m.ref.provider}</span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {sources.length > 0 && (
-                          <button
-                            type="button"
-                            data-testid="sources-pill"
-                            onClick={() => setSourcesDrawerMessageId(msg.id)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                          >
-                            <Globe className="h-3 w-3 text-[var(--mygo-accent)]" />
-                            <span>
-                              {sources.length} {sources.length === 1 ? "Source" : "Sources"}
+                              <ChevronLeft />
+                            </ActionButton>
+                            <span className="tabular min-w-[28px] text-center">
+                              {branch.currentIndex + 1}/{branch.total}
                             </span>
-                          </button>
+                            <ActionButton
+                              label="Next branch"
+                              disabled={branch.currentIndex >= branch.total - 1}
+                              onClick={() => {
+                                const target = branch.siblingIds[branch.currentIndex + 1];
+                                if (target) void handleSwitchBranch(target);
+                              }}
+                            >
+                              <ChevronRight />
+                            </ActionButton>
+                          </div>
                         )}
 
-                        {dto?.usage && (dto.usage.inputTokens > 0 || dto.usage.outputTokens > 0) && (
-                          <span className="ml-1 inline-flex items-center gap-1 font-mono text-[10.5px] text-[var(--text-muted)]">
-                            <NumberFlow value={dto.usage.inputTokens} /> in ·{" "}
-                            <NumberFlow value={dto.usage.outputTokens} /> out
-                          </span>
+                        {isUser && (
+                          <ActionButton
+                            label="Edit message"
+                            onClick={() => {
+                              setEditingMessageId(msg.id);
+                              setEditingText(messageTextContent(msg));
+                            }}
+                          >
+                            <Pencil />
+                          </ActionButton>
                         )}
-                      </>
+
+                        {!isUser && (
+                          <>
+                            <ActionButton label="Copy reply" onClick={() => void handleCopy(msg)}>
+                              {copiedId === msg.id ? <Check className="text-success" /> : <Copy />}
+                            </ActionButton>
+
+                            <ActionButton label="Regenerate reply" onClick={() => void handleRegenerate(msg.id)}>
+                              <RotateCcw />
+                            </ActionButton>
+
+                            {enabledModels.length > 1 && (
+                              <Menu.Root>
+                                <Menu.Trigger
+                                  aria-label="Regenerate with another model"
+                                  title="Regenerate with another model"
+                                  className="focus-ring -ml-1 flex h-7 w-4 cursor-default items-center justify-center rounded-[6px] text-fg-3 hover:bg-hover hover:text-fg data-[popup-open]:bg-pressed"
+                                >
+                                  <ChevronDown className="h-3 w-3" />
+                                </Menu.Trigger>
+                                <MenuPopup>
+                                  <MenuGroupLabel>Regenerate with</MenuGroupLabel>
+                                  {enabledModels.map((m) => (
+                                    <Menu.Item
+                                      key={`${m.ref.provider}:${m.ref.model}`}
+                                      onClick={() => void handleRegenerate(msg.id, m.ref)}
+                                      className={menuItemClass}
+                                    >
+                                      <span className="truncate">{m.displayName}</span>
+                                    </Menu.Item>
+                                  ))}
+                                </MenuPopup>
+                              </Menu.Root>
+                            )}
+
+                            {sources.length > 0 && (
+                              <button
+                                type="button"
+                                data-testid="sources-pill"
+                                onClick={() => setSourcesDrawerMessageId(msg.id)}
+                                className="focus-ring ml-1 inline-flex h-6 cursor-default items-center gap-1.5 rounded-full bg-sunken pl-1.5 pr-2.5 text-[12px] font-medium text-fg-2 transition-colors hover:text-fg"
+                              >
+                                <Globe className="h-3.5 w-3.5" />
+                                <span>
+                                  {sources.length} {sources.length === 1 ? "source" : "sources"}
+                                </span>
+                              </button>
+                            )}
+
+                            {dto?.usage && (dto.usage.inputTokens > 0 || dto.usage.outputTokens > 0) && (
+                              <span
+                                title="Input / output tokens"
+                                className="tabular ml-2 inline-flex items-center gap-1 text-[11.5px] text-fg-4 opacity-0 transition-opacity group-hover:opacity-100"
+                              >
+                                <NumberFlow value={dto.usage.inputTokens} /> in ·{" "}
+                                <NumberFlow value={dto.usage.outputTokens} /> out
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
                     )}
-                  </div>
-                </motion.article>
-              );
-            })}
+                  </motion.article>
+                );
+              })}
 
-            {error && (
-              <div className="rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-600 dark:text-red-400">
-                {error.message}
-              </div>
-            )}
+              {error && <ErrorNote>{error.message}</ErrorNote>}
 
-            <div ref={bottomRef} />
+              <div ref={bottomRef} />
+            </div>
           </div>
-        )}
-      </div>
-
-      <Composer
-        modelInfo={modelInfo}
-        hasFallbackSearch={hasFallbackSearch}
-        isStreaming={isStreaming}
-        disabled={!selectedModel}
-        onSubmit={handleSubmit}
-        onStop={() => {
-          void stop();
-        }}
-      />
+          <div className="mx-auto w-full max-w-[760px] px-8 pb-5">{composer}</div>
+        </>
+      )}
 
       {sourcesDrawerMessageId && activeSources.length > 0 && (
         <SourcesDrawer sources={activeSources} onClose={() => setSourcesDrawerMessageId(null)} />
@@ -631,25 +606,77 @@ export function ThreadView({ conversationId, isDraft, onOpenSettingsTab }: Threa
       <ModalDialog
         open={systemPromptOpen}
         onOpenChange={setSystemPromptOpen}
-        title="Conversation System Prompt"
-        description="Applied at the start of every turn in this conversation."
+        title="System prompt"
+        description="Instructions the model sees at the start of every turn in this conversation."
       >
         <textarea
           value={systemPrompt}
           onChange={(e) => setSystemPrompt(e.target.value)}
-          rows={5}
-          placeholder="You are a helpful assistant…"
-          className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-2.5 text-xs text-[var(--text-primary)] focus:outline-none"
+          rows={7}
+          placeholder="You are a concise, senior engineer…"
+          className="w-full resize-none rounded-[10px] bg-sunken p-3 text-[13px] leading-relaxed text-fg outline-none placeholder:text-fg-3 focus:shadow-[0_0_0_3px_var(--accent-soft)]"
         />
-        <div className="mt-3 flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setSystemPromptOpen(false)}>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" size="md" onClick={() => setSystemPromptOpen(false)}>
             Cancel
           </Button>
-          <Button variant="primary" size="sm" onClick={() => void handleSaveSystemPrompt()}>
+          <Button variant="primary" size="md" onClick={() => void handleSaveSystemPrompt()}>
             Save
           </Button>
         </div>
       </ModalDialog>
+    </div>
+  );
+}
+
+function greetingFor(date: Date): string {
+  const h = date.getHours();
+  if (h < 5) return "Up late";
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function Greeting() {
+  const [text] = useState(() => greetingFor(new Date()));
+  return (
+    <h1 className="rise-in mb-7 text-center text-[30px] font-semibold leading-tight tracking-[-0.03em] text-fg">
+      {text}
+    </h1>
+  );
+}
+
+function ActionButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tip label={label}>
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="focus-ring flex h-7 w-7 cursor-default items-center justify-center rounded-[7px] text-fg-3 transition-[background-color,color,transform] duration-100 hover:bg-hover hover:text-fg active:scale-95 disabled:opacity-30 disabled:hover:bg-transparent [&_svg]:h-[14px] [&_svg]:w-[14px]"
+    >
+      {children}
+    </button>
+    </Tip>
+  );
+}
+
+function ErrorNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mt-3 flex gap-2.5 rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-3.5 py-3 text-[13px] leading-relaxed text-danger">
+      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+      <span className="min-w-0 break-words">{children}</span>
     </div>
   );
 }

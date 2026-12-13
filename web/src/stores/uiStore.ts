@@ -28,6 +28,8 @@ interface UIState {
   updateAvailableVersion: string | null;
   settingsTab: SettingsTab;
   pendingFixPrompt: string | null;
+  systemPromptOpen: boolean;
+  setSystemPromptOpen: (open: boolean) => void;
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
   toggleArtifact: () => void;
@@ -45,8 +47,10 @@ interface UIState {
 
 export const useUIStore = create<UIState>((set, get) => ({
   sidebarOpen: true,
+  systemPromptOpen: false,
+  setSystemPromptOpen: (open) => set({ systemPromptOpen: open }),
   artifactOpen: false,
-  artifactWidth: 460,
+  artifactWidth: 540,
   activeArtifact: null,
   activeMCPApp: null,
   commandPaletteOpen: false,

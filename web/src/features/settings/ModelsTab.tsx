@@ -35,14 +35,14 @@ export function ModelsTab() {
   return (
     <div data-testid="settings-panel-models" className="space-y-5">
       <div>
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">Models</h2>
-        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">Models</h2>
+        <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
           Enable or hide models per provider and inspect capabilities (Vision, PDF, Reasoning, Tools, Native Search).
         </p>
       </div>
 
       {providers.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/60 p-6 text-center text-xs text-[var(--text-muted)]">
+        <div className="rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-6 text-center text-[12.5px] text-fg-3">
           Add a provider first to manage its models.
         </div>
       ) : (
@@ -52,12 +52,12 @@ export function ModelsTab() {
             return (
               <div
                 key={provider.id}
-                className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/45"
+                className="overflow-hidden rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04]"
               >
-                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+                <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
                   <div>
-                    <div className="text-xs font-semibold text-[var(--text-primary)]">{provider.name}</div>
-                    <div className="text-[11px] text-[var(--text-muted)]">{models.length} models</div>
+                    <div className="text-[12.5px] font-semibold text-fg">{provider.name}</div>
+                    <div className="text-[11.5px] text-fg-3">{models.length} models</div>
                   </div>
                   <Button
                     variant="secondary"
@@ -71,7 +71,7 @@ export function ModelsTab() {
                 </div>
 
                 {models.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-[var(--text-muted)]">
+                  <div className="p-4 text-center text-[12.5px] text-fg-3">
                     No models cached. Click Refresh to fetch models.
                   </div>
                 ) : (
@@ -80,11 +80,11 @@ export function ModelsTab() {
                       <div key={m.ref.model} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                            <span className="truncate text-[12.5px] font-medium text-fg">
                               {m.displayName || m.ref.model}
                             </span>
                             {m.contextWindow > 0 && (
-                              <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
+                              <span className="font-mono text-[11.5px] text-fg-3">
                                 {formatContextWindow(m.contextWindow)}
                               </span>
                             )}

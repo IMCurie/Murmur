@@ -1,4 +1,5 @@
 import { Sparkles } from "lucide-react";
+import { ActivityRow } from "./Activity";
 import type { ToolRendererProps } from "./types";
 
 function extractSkillDetails(part: ToolRendererProps["part"]): { name: string; path?: string } {
@@ -14,17 +15,19 @@ function extractSkillDetails(part: ToolRendererProps["part"]): { name: string; p
 
 export function SkillChip({ part }: ToolRendererProps) {
   const { name, path } = extractSkillDetails(part);
+  const running = part.state === "input-streaming" || part.state === "input-available";
 
   return (
-    <div
-      data-testid={`skill-chip-${name}`}
-      className="my-1.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 text-xs text-[var(--text-secondary)]"
-    >
-      <Sparkles className="h-3 w-3 text-[var(--mygo-accent)]" />
-      <span>
-        Used skill: <strong className="font-medium text-[var(--text-primary)]">{name}</strong>
-        {path ? <span className="ml-1 font-mono text-[11px] text-[var(--text-muted)]">({path})</span> : null}
-      </span>
-    </div>
+    <ActivityRow
+      testId={`skill-chip-${name}`}
+      icon={<Sparkles />}
+      label={
+        <span className={running ? "text-shimmer" : undefined}>
+          {path ? "Read from skill: " : "Used skill: "}
+          <span className="font-medium text-fg">{name}</span>
+          {path ? <span className="ml-1.5 font-mono text-[12px] text-fg-3">{path}</span> : null}
+        </span>
+      }
+    />
   );
 }

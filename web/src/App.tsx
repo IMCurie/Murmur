@@ -1,10 +1,10 @@
-import { Command as CommandIcon, PanelLeft, PanelRight, Sparkles } from "lucide-react";
+import { PanelLeft, PanelRight, Search, SlidersHorizontal, Sparkles, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { api, syncMyGoThemePreferences } from "./bridge/client";
-import type { ModelRef } from "./bridge/mygo";
 import { ArtifactPanel } from "./features/artifact/ArtifactPanel";
 import { CommandPalette } from "./features/command/CommandPalette";
+import { ModelPicker } from "./features/model/ModelPicker";
 import { SettingsView } from "./features/settings/SettingsView";
 import { Sidebar } from "./features/sidebar/Sidebar";
 import { ThreadView } from "./features/thread/ThreadView";
@@ -15,18 +15,6 @@ import { useSkillsStore } from "./stores/skillsStore";
 import { useUIStore, type SettingsTab } from "./stores/uiStore";
 import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
-
-function encodeModelRef(ref?: ModelRef | null): string {
-  if (!ref) return "";
-  return `${ref.provider}::${ref.model}`;
-}
-
-function decodeModelRef(val: string): ModelRef | null {
-  if (!val) return null;
-  const idx = val.indexOf("::");
-  if (idx === -1) return null;
-  return { provider: val.slice(0, idx), model: val.slice(idx + 2) };
-}
 
 function isSettingsPathname(pathname: string): boolean {
   return pathname === "/settings" || pathname.startsWith("/settings/");
@@ -45,6 +33,7 @@ export function App() {
   const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
   const setUpdateAvailableVersion = useUIStore((s) => s.setUpdateAvailableVersion);
   const setSettingsTab = useUIStore((s) => s.setSettingsTab);
+  const setSystemPromptOpen = useUIStore((s) => s.setSystemPromptOpen);
 
   const activeConversationId = useSidebarStore((s) => s.activeConversationId);
   const isDraftConversation = useSidebarStore((s) => s.isDraftConversation);
@@ -57,9 +46,6 @@ export function App() {
 
   const hydrateSettings = useSettingsStore((s) => s.hydrate);
   const refreshModels = useSettingsStore((s) => s.refreshModels);
-  const modelsByProvider = useSettingsStore((s) => s.modelsByProvider);
-  const selectedModel = useSettingsStore((s) => s.selectedModel);
-  const setSelectedModel = useSettingsStore((s) => s.setSelectedModel);
 
   const hydrateMCP = useMCPStore((s) => s.hydrate);
   const applyMCPStatus = useMCPStore((s) => s.applyMCPStatus);
@@ -183,80 +169,72 @@ export function App() {
     return (
       <>
         <SettingsView onBack={api.isDesktop() ? undefined : closeBrowserSettings} />
-        <Toaster position="bottom-right" richColors />
+        <AppToaster />
       </>
     );
   }
 
-  const enabledModels = Object.values(modelsByProvider)
-    .flat()
-    .filter((m) => m.enabled);
-
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-transparent text-[var(--text-primary)]">
+    <div className="vibrancy-sidebar flex h-screen w-screen overflow-hidden text-fg">
       {sidebarOpen && <Sidebar onOpenSettings={() => openSettings()} />}
 
-      <div className="flex min-w-0 flex-1 flex-col bg-[var(--surface-main)]">
-        <header className="macos-drag flex h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3">
-          <div className={`flex items-center gap-2 ${sidebarOpen ? "" : "pl-[72px]"}`}>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleSidebar}
-              title="Toggle Sidebar (⌘\)"
-              aria-label="Toggle Sidebar"
-            >
-              <PanelLeft className="h-4 w-4" />
-            </Button>
-
-            <select
-              data-testid="model-selector"
-              aria-label="Select model"
-              value={encodeModelRef(selectedModel)}
-              onChange={(e) => setSelectedModel(decodeModelRef(e.target.value))}
-              className="macos-no-drag h-7 max-w-[260px] cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
-            >
-              {enabledModels.length === 0 ? (
-                <option value="">No models configured</option>
-              ) : (
-                enabledModels.map((m) => (
-                  <option key={encodeModelRef(m.ref)} value={encodeModelRef(m.ref)}>
-                    {m.displayName}
-                  </option>
-                ))
-              )}
-            </select>
-
+      <div
+        className={`my-1.5 mr-1.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-main shadow-panel ${sidebarOpen ? "" : "ml-1.5"}`}
+      >
+        <header className="macos-drag flex h-10 shrink-0 items-center justify-between gap-2 px-2">
+          <div className={`flex min-w-0 items-center gap-0.5 ${sidebarOpen ? "" : "pl-[70px]"}`}>
+            {!sidebarOpen && (
+              <>
+                <Button variant="ghost" size="icon" onClick={toggleSidebar} title="Show Sidebar (⌘\)" aria-label="Toggle Sidebar">
+                  <PanelLeft />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => startNewChat()} title="New Chat (⌘N)" aria-label="New Chat">
+                  <SquarePen />
+                </Button>
+                <span className="mx-1 h-4 w-px bg-line" />
+              </>
+            )}
+            <ModelPicker />
             {updateAvailableVersion && (
-              <Badge tone="accent" className="macos-no-drag">
-                <Sparkles className="h-3 w-3" />
+              <Badge tone="accent" className="macos-no-drag ml-1">
+                <Sparkles />
                 Update {updateAvailableVersion}
               </Badge>
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
+            {!isDraftConversation && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSystemPromptOpen(true)}
+                title="System Prompt"
+                aria-label="System Prompt"
+              >
+                <SlidersHorizontal />
+              </Button>
+            )}
             <Button
               variant="ghost"
-              size="xs"
+              size="icon"
               data-testid="command-palette-trigger"
               onClick={() => setCommandPaletteOpen(true)}
-              title="Command Palette (⌘K)"
-              className="gap-1 text-[var(--text-secondary)]"
+              title="Search and commands (⌘K)"
+              aria-label="Command Palette"
             >
-              <CommandIcon className="h-3.5 w-3.5" />
-              <kbd className="text-[11px]">⌘K</kbd>
+              <Search />
             </Button>
-
             <Button
-              variant={artifactOpen ? "secondary" : "ghost"}
+              variant="ghost"
               size="icon"
               data-testid="toggle-artifact-btn"
               onClick={toggleArtifact}
               title="Toggle Artifact Panel (⌘⇧\)"
               aria-label="Toggle Artifact Panel"
+              className={artifactOpen ? "bg-pressed text-fg" : undefined}
             >
-              <PanelRight className="h-4 w-4" />
+              <PanelRight />
             </Button>
           </div>
         </header>
@@ -267,12 +245,32 @@ export function App() {
             isDraft={isDraftConversation}
             onOpenSettingsTab={(tab) => openSettings(tab)}
           />
-          <ArtifactPanel />
         </div>
       </div>
+      <ArtifactPanel />
 
       <CommandPalette onOpenSettings={() => openSettings()} />
-      <Toaster position="bottom-right" richColors />
+      <AppToaster />
     </div>
+  );
+}
+
+function AppToaster() {
+  return (
+    <Toaster
+      position="bottom-center"
+      offset={20}
+      toastOptions={{
+        classNames: {
+          toast:
+            "!rounded-[12px] !border-0 !bg-raised !text-fg !shadow-popover !text-[13px] !py-3 !px-3.5 !gap-2.5 !font-sans",
+          description: "!text-fg-2",
+          success: "[&_[data-icon]]:!text-success",
+          error: "[&_[data-icon]]:!text-danger",
+          warning: "[&_[data-icon]]:!text-warning",
+          info: "[&_[data-icon]]:!text-accent",
+        },
+      }}
+    />
   );
 }

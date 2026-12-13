@@ -1,10 +1,22 @@
-import { CheckCircle2, KeyRound, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { CheckCircle2, MoreHorizontal, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { ProviderKind } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
-import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { cn } from "../../ui/cn";
+import { Menu, MenuPopup, MenuSeparator, menuItemClass } from "../../ui/Menu";
+import { Group, GroupRow, IconTile, SettingsHeader } from "../../ui/Settings";
+
+const KIND_COLOR: Partial<Record<ProviderKind, string>> = {
+  anthropic: "#c96442",
+  openai: "#10a37f",
+  google: "#3b82f6",
+  deepseek: "#4d6bfe",
+  openrouter: "#6467f2",
+  ollama: "#3a3936",
+  "openai-compatible": "#8a8780",
+};
 
 const PROVIDER_KINDS: Array<{ kind: ProviderKind; label: string; defaultBaseURL?: string; requiresKey: boolean }> = [
   { kind: "anthropic", label: "Anthropic", requiresKey: true },
@@ -86,94 +98,83 @@ export function ProvidersTab() {
     }
   };
 
+  const startEdit = (p: (typeof providers)[number]) => {
+    setEditingId(p.id);
+    setId(p.id);
+    setKind(p.kind);
+    setName(p.name);
+    setBaseURL(p.baseURL ?? "");
+    setApiKey("");
+  };
+
   return (
-    <div data-testid="settings-panel-providers" className="space-y-5">
-      <div>
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">Providers</h2>
-        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-          Configure model providers. API keys are stored in macOS Keychain and never sent back to the UI.
-        </p>
-      </div>
+    <div data-testid="settings-panel-providers">
+      <SettingsHeader
+        title="Providers"
+        description="Connect the model services you use. API keys live in your macOS Keychain and are never sent back to this window."
+      />
 
-      <div className="space-y-2">
-        {providers.map((p) => (
-          <div
-            key={p.id}
-            data-testid={`provider-row-${p.id}`}
-            className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/60 p-3"
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[var(--text-primary)]">{p.name}</span>
-                <Badge tone="neutral">{p.kind}</Badge>
-                {p.hasKey ? (
-                  <Badge tone="success">
-                    <KeyRound className="h-2.5 w-2.5" />
-                    Key configured
-                  </Badge>
-                ) : (
-                  <Badge tone="warning">No key</Badge>
-                )}
-              </div>
-              <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-muted)]">
-                ID: {p.id}
-                {p.baseURL ? ` · ${p.baseURL}` : ""}
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                variant="secondary"
-                size="xs"
-                disabled={validatingId === p.id}
-                onClick={() => void handleValidate(p.id)}
-              >
-                <ShieldCheck className="h-3 w-3" />
-                {validatingId === p.id ? "Checking…" : "Validate"}
-              </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => {
-                  setEditingId(p.id);
-                  setId(p.id);
-                  setKind(p.kind);
-                  setName(p.name);
-                  setBaseURL(p.baseURL ?? "");
-                  setApiKey("");
-                }}
-              >
+      {providers.length > 0 && (
+        <Group title="Connected">
+          {providers.map((p) => (
+            <GroupRow
+              key={p.id}
+              data-testid={`provider-row-${p.id}`}
+              icon={<IconTile color={KIND_COLOR[p.kind] ?? "#8a8780"}>{p.name.slice(0, 1)}</IconTile>}
+              title={p.name}
+              detail={
+                <>
+                  {p.hasKey ? "API key in Keychain" : <span className="text-warning">No API key</span>}
+                  {p.baseURL ? ` · ${p.baseURL.replace(/^https?:\/\//, "")}` : ""}
+                </>
+              }
+            >
+              {validatingId === p.id && <span className="text-shimmer mr-1 text-[12px] font-medium">Checking…</span>}
+              <Button variant="ghost" size="sm" onClick={() => startEdit(p)}>
                 Edit
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Delete provider ${p.name}`}
-                onClick={() => void handleDelete(p.id)}
-                className="text-red-500 hover:bg-red-500/10 hover:text-red-500"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
+              <Menu.Root>
+                <Menu.Trigger
+                  aria-label={`More actions for ${p.name}`}
+                  className="focus-ring macos-no-drag flex h-7 w-7 cursor-default items-center justify-center rounded-[7px] text-fg-3 transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-pressed data-[popup-open]:text-fg"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Menu.Trigger>
+                <MenuPopup align="end">
+                  <Menu.Item className={menuItemClass} onClick={() => void handleValidate(p.id)}>
+                    <ShieldCheck className="h-4 w-4 text-fg-3" />
+                    Validate Connection
+                  </Menu.Item>
+                  <MenuSeparator />
+                  <Menu.Item
+                    aria-label={`Delete provider ${p.name}`}
+                    className={cn(menuItemClass, "text-danger data-[highlighted]:bg-danger")}
+                    onClick={() => void handleDelete(p.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Remove Provider
+                  </Menu.Item>
+                </MenuPopup>
+              </Menu.Root>
+            </GroupRow>
+          ))}
+        </Group>
+      )}
 
-      <div className="space-y-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-main)] p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold text-[var(--text-primary)]">
-            {editingId ? `Edit Provider (${editingId})` : "Add Provider"}
-          </h3>
-          {editingId && (
+      <Group
+        title={editingId ? `Edit ${editingId}` : "Add a Provider"}
+        action={
+          editingId && (
             <Button variant="ghost" size="xs" onClick={() => resetForm()}>
-              New Provider
+              Cancel
             </Button>
-          )}
-        </div>
-
+          )
+        }
+      >
+      <div className="space-y-3 p-4">
         <div className="grid grid-cols-2 gap-3">
-          <label className="space-y-1 text-xs">
-            <span className="text-[var(--text-secondary)]">Kind</span>
+          <label className="space-y-1 text-[12.5px]">
+            <span className="text-fg-3">Kind</span>
             <select
               value={kind}
               onChange={(e) => {
@@ -188,7 +189,7 @@ export function ProvidersTab() {
                   }
                 }
               }}
-              className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 text-xs text-[var(--text-primary)]"
+              className="h-8 w-full rounded-[8px] field px-2 text-[12.5px] text-fg"
             >
               {PROVIDER_KINDS.map((item) => (
                 <option key={item.kind} value={item.kind}>
@@ -198,43 +199,43 @@ export function ProvidersTab() {
             </select>
           </label>
 
-          <label className="space-y-1 text-xs">
-            <span className="text-[var(--text-secondary)]">Provider ID</span>
+          <label className="space-y-1 text-[12.5px]">
+            <span className="text-fg-3">Provider ID</span>
             <input
               type="text"
               value={id}
               disabled={Boolean(editingId)}
               onChange={(e) => setId(e.target.value)}
               placeholder="e.g. anthropic"
-              className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 text-xs text-[var(--text-primary)] disabled:opacity-60"
+              className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg disabled:opacity-60"
             />
           </label>
 
-          <label className="space-y-1 text-xs">
-            <span className="text-[var(--text-secondary)]">Display Name</span>
+          <label className="space-y-1 text-[12.5px]">
+            <span className="text-fg-3">Display Name</span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Anthropic"
-              className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 text-xs text-[var(--text-primary)]"
+              className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg"
             />
           </label>
 
-          <label className="space-y-1 text-xs">
-            <span className="text-[var(--text-secondary)]">Base URL (optional)</span>
+          <label className="space-y-1 text-[12.5px]">
+            <span className="text-fg-3">Base URL (optional)</span>
             <input
               type="text"
               value={baseURL}
               onChange={(e) => setBaseURL(e.target.value)}
               placeholder="https://api.example.com/v1"
-              className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 text-xs text-[var(--text-primary)]"
+              className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg"
             />
           </label>
         </div>
 
-        <label className="block space-y-1 text-xs">
-          <span className="text-[var(--text-secondary)]">
+        <label className="block space-y-1 text-[12.5px]">
+          <span className="text-fg-3">
             API Key {editingId ? "(leave blank to keep existing key)" : ""}
           </span>
           <input
@@ -243,7 +244,7 @@ export function ProvidersTab() {
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="sk-…"
             autoComplete="off"
-            className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+            className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px] text-fg"
           />
         </label>
 
@@ -254,6 +255,7 @@ export function ProvidersTab() {
           </Button>
         </div>
       </div>
+      </Group>
     </div>
   );
 }

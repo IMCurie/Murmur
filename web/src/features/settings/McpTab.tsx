@@ -145,22 +145,22 @@ export function McpTab() {
   return (
     <div data-testid="settings-panel-mcp" className="space-y-5">
       <div>
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">MCP Servers</h2>
-        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">MCP Servers</h2>
+        <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
           Manage persistent stdio and Streamable HTTP MCP servers, review imports before enabling, and set tool approval policies.
         </p>
       </div>
 
       {detectedImports.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/65 p-3.5">
-          <div className="text-xs font-semibold text-[var(--text-primary)]">Detected Configurations</div>
+        <div className="space-y-2 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3.5">
+          <div className="text-[12.5px] font-semibold text-fg">Detected Configurations</div>
           {detectedImports.map((det) => (
-            <div key={det.path} className="flex items-center justify-between gap-2 text-xs">
+            <div key={det.path} className="flex items-center justify-between gap-2 text-[12.5px]">
               <div className="min-w-0">
-                <div className="font-medium text-[var(--text-primary)]">
+                <div className="font-medium text-fg">
                   {det.source} ({det.serverCount} servers)
                 </div>
-                <div className="truncate font-mono text-[11px] text-[var(--text-muted)]">{det.path}</div>
+                <div className="truncate font-mono text-[11.5px] text-fg-3">{det.path}</div>
               </div>
               <Button variant="secondary" size="xs" onClick={() => void handlePreviewFile(det.path)}>
                 Preview Import
@@ -177,23 +177,23 @@ export function McpTab() {
             <div
               key={item.server.id}
               data-testid={`mcp-server-${item.server.id}`}
-              className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/55 p-3.5"
+              className="space-y-2.5 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3.5"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-[var(--text-primary)]">{item.server.name}</span>
+                    <span className="text-[12.5px] font-semibold text-fg">{item.server.name}</span>
                     <Badge tone={STATE_TONE[st] ?? "neutral"}>{st}</Badge>
                     <Badge tone="neutral">{item.server.transport.kind}</Badge>
-                    <span className="text-[11px] text-[var(--text-muted)]">{item.toolCount} tools</span>
+                    <span className="text-[11.5px] text-fg-3">{item.toolCount} tools</span>
                   </div>
-                  <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                  <div className="mt-0.5 truncate font-mono text-[11.5px] text-fg-2">
                     {item.server.transport.kind === "stdio"
                       ? `${item.server.transport.command ?? ""} ${(item.server.transport.args ?? []).join(" ")}`.trim()
                       : item.server.transport.url}
                   </div>
                   {item.status.error && (
-                    <div className="mt-1 text-[11px] text-red-600 dark:text-red-400">{item.status.error}</div>
+                    <div className="mt-1 text-[11.5px] text-danger">{item.status.error}</div>
                   )}
                 </div>
 
@@ -234,7 +234,7 @@ export function McpTab() {
                     size="icon"
                     aria-label="Delete server"
                     onClick={() => void deleteServer(item.server.id)}
-                    className="text-red-500 hover:bg-red-500/10"
+                    className="text-danger hover:bg-[color-mix(in_srgb,var(--danger)_8%,transparent)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -242,15 +242,15 @@ export function McpTab() {
               </div>
 
               {item.tools.length > 0 && (
-                <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                <div className="space-y-1 border-t border-line pt-2">
+                  <div className="text-[11.5px] font-semibold text-fg-3">
                     Tool Approval Policies
                   </div>
                   {item.tools.map((tool) => {
                     const mode = policyMap.get(tool.qualifiedName) ?? "ask";
                     return (
-                      <div key={tool.qualifiedName} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-mono text-[11.5px] text-[var(--text-primary)]">
+                      <div key={tool.qualifiedName} className="flex items-center justify-between gap-2 text-[12.5px]">
+                        <span className="truncate font-mono text-[11.5px] text-fg">
                           {tool.name}
                         </span>
                         <select
@@ -260,7 +260,7 @@ export function McpTab() {
                             const next = e.target.value as "ask" | "auto";
                             void setToolPolicy(tool.qualifiedName, next);
                           }}
-                          className="h-6 rounded border border-[var(--border-strong)] bg-[var(--surface-main)] px-1.5 text-[11px] text-[var(--text-primary)]"
+                          className="h-6 rounded field px-1.5 text-[11.5px] text-fg"
                         >
                           <option value="ask">Ask every time</option>
                           <option value="auto">Auto-approve</option>
@@ -275,9 +275,9 @@ export function McpTab() {
         })}
       </div>
 
-      <div className="space-y-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-main)] p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-          <FileJson className="h-4 w-4 text-[var(--mygo-accent)]" />
+      <div className="space-y-3 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4">
+        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-fg">
+          <FileJson className="h-4 w-4 text-accent" />
           <span>Import mcpServers JSON (Claude Desktop / Cursor format)</span>
         </div>
         <textarea
@@ -286,7 +286,7 @@ export function McpTab() {
           onChange={(e) => setImportJson(e.target.value)}
           rows={4}
           placeholder='{"mcpServers": {"filesystem": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]}}}'
-          className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-2.5 font-mono text-xs text-[var(--text-primary)] focus:outline-none"
+          className="w-full rounded-[8px] field p-2.5 font-mono text-[12.5px] text-fg"
         />
         <div className="flex justify-end">
           <Button
@@ -301,73 +301,73 @@ export function McpTab() {
         </div>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-main)] p-4">
-        <h3 className="text-xs font-semibold text-[var(--text-primary)]">Add MCP Server Manually</h3>
-        <div className="grid grid-cols-2 gap-3 text-xs">
+      <div className="space-y-3 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4">
+        <h3 className="text-[13px] font-semibold text-fg">Add MCP Server Manually</h3>
+        <div className="grid grid-cols-2 gap-3 text-[12.5px]">
           <label className="space-y-1">
-            <span className="text-[var(--text-secondary)]">Transport</span>
+            <span className="text-fg-2">Transport</span>
             <select
               value={transportKind}
               onChange={(e) => setTransportKind(e.target.value as "stdio" | "http")}
-              className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 text-xs"
+              className="h-8 w-full rounded-[8px] field px-2 text-[12.5px]"
             >
               <option value="stdio">stdio (local command)</option>
               <option value="http">Streamable HTTP (remote)</option>
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[var(--text-secondary)]">Name</span>
+            <span className="text-fg-2">Name</span>
             <input
               type="text"
               value={serverName}
               onChange={(e) => setServerName(e.target.value)}
               placeholder="Filesystem"
-              className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 text-xs"
+              className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px]"
             />
           </label>
         </div>
 
         {transportKind === "stdio" ? (
-          <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-2 gap-3 text-[12.5px]">
             <label className="space-y-1">
-              <span className="text-[var(--text-secondary)]">Command</span>
+              <span className="text-fg-2">Command</span>
               <input
                 type="text"
                 value={command}
                 onChange={(e) => setCommand(e.target.value)}
                 placeholder="npx"
-                className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs"
+                className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px]"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[var(--text-secondary)]">Arguments (space-separated)</span>
+              <span className="text-fg-2">Arguments (space-separated)</span>
               <input
                 type="text"
                 value={argsText}
                 onChange={(e) => setArgsText(e.target.value)}
                 placeholder="-y @modelcontextprotocol/server-filesystem /tmp"
-                className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs"
+                className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px]"
               />
             </label>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-2 gap-3 text-[12.5px]">
             <label className="space-y-1">
-              <span className="text-[var(--text-secondary)]">Endpoint URL</span>
+              <span className="text-fg-2">Endpoint URL</span>
               <input
                 type="text"
                 value={httpURL}
                 onChange={(e) => setHttpURL(e.target.value)}
                 placeholder="https://mcp.example.com/mcp"
-                className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs"
+                className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px]"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[var(--text-secondary)]">Authentication</span>
+              <span className="text-fg-2">Authentication</span>
               <select
                 value={httpAuthKind}
                 onChange={(e) => setHttpAuthKind(e.target.value as "none" | "oauth" | "headers")}
-                className="h-8 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 text-xs"
+                className="h-8 w-full rounded-[8px] field px-2 text-[12.5px]"
               >
                 <option value="none">None</option>
                 <option value="oauth">OAuth 2.1</option>
@@ -396,9 +396,9 @@ export function McpTab() {
       >
         {importPreview && (
           <div data-testid="mcp-import-preview-table" className="space-y-3">
-            <div className="max-h-72 overflow-auto rounded-lg border border-[var(--border-subtle)]">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="bg-[var(--surface-elevated)] text-[11px] text-[var(--text-secondary)]">
+            <div className="max-h-72 overflow-auto rounded-[8px] border border-line">
+              <table className="w-full border-collapse text-left text-[12.5px]">
+                <thead className="bg-elevated text-[11.5px] text-fg-2">
                   <tr>
                     <th className="p-2">Select</th>
                     <th className="p-2">Server</th>
@@ -423,14 +423,14 @@ export function McpTab() {
                             }}
                           />
                         </td>
-                        <td className="p-2 font-medium text-[var(--text-primary)]">{row.server.name}</td>
-                        <td className="p-2 font-mono text-[11px] text-[var(--text-primary)]">
+                        <td className="p-2 font-medium text-fg">{row.server.name}</td>
+                        <td className="p-2 font-mono text-[11.5px] text-fg">
                           {row.command || row.url || row.server.transport.command || row.server.transport.url}
                         </td>
-                        <td className="p-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                        <td className="p-2 font-mono text-[11.5px] text-fg-2">
                           {(row.args ?? row.server.transport.args ?? []).join(" ")}
                           {row.envKeys && row.envKeys.length > 0 && (
-                            <div className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                            <div className="mt-0.5 text-[10px] text-warning">
                               env: {row.envKeys.join(", ")}
                             </div>
                           )}
@@ -468,7 +468,7 @@ export function McpTab() {
         title={`MCP Stderr Logs (${logModalServerId ?? ""})`}
         className="w-[min(92vw,640px)]"
       >
-        <pre className="max-h-80 overflow-auto rounded-lg bg-black/5 p-3 font-mono text-[11px] text-[var(--text-primary)] dark:bg-black/40">
+        <pre className="max-h-80 overflow-auto rounded-[8px] bg-black/5 p-3 font-mono text-[11.5px] text-fg dark:bg-black/40">
           {(logModalServerId ? logsByServer[logModalServerId] : [])?.join("\n") || "No stderr output captured."}
         </pre>
       </ModalDialog>

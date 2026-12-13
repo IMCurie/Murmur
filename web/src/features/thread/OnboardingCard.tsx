@@ -1,4 +1,4 @@
-import { FolderGit2, KeyRound, Plug, Sparkles } from "lucide-react";
+import { FolderGit2, KeyRound, Plug } from "lucide-react";
 import { toast } from "sonner";
 import { useMCPStore } from "../../stores/mcpStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -35,85 +35,88 @@ export function OnboardingCard({ onOpenSettingsTab }: OnboardingCardProps) {
     }
   };
 
+  const rows: Array<{
+    key: string;
+    testId: string;
+    icon: React.ReactNode;
+    title: string;
+    detail: React.ReactNode;
+    action: React.ReactNode;
+  }> = [];
+
+  if (!hasProviders) {
+    rows.push({
+      key: "provider",
+      testId: "onboarding-add-provider",
+      icon: <KeyRound />,
+      title: "Connect a model provider",
+      detail: "Claude, GPT, Gemini, DeepSeek or a local Ollama model. Keys stay in your Keychain.",
+      action: (
+        <Button variant="primary" size="sm" onClick={() => openTab("providers")}>
+          Add Provider
+        </Button>
+      ),
+    });
+  }
+
+  if (detectedImports.length > 0) {
+    rows.push({
+      key: "mcp",
+      testId: "onboarding-mcp-banner",
+      icon: <Plug />,
+      title: `Import MCP servers from ${detectedImports.map((d) => d.source).join(" and ")}`,
+      detail: "You’ll see every command before anything runs.",
+      action: (
+        <Button variant="secondary" size="sm" onClick={() => openTab("mcp")}>
+          Review Import
+        </Button>
+      ),
+    });
+  }
+
+  for (const dir of unlinkedFolders) {
+    rows.push({
+      key: `skills-${dir}`,
+      testId: "onboarding-skills-banner",
+      icon: <FolderGit2 />,
+      title: "Use your existing skills",
+      detail: <span className="font-mono text-[11.5px]">{dir}</span>,
+      action: (
+        <Button variant="secondary" size="sm" onClick={() => void handleLinkFolder(dir)}>
+          Link Folder
+        </Button>
+      ),
+    });
+  }
+
+  if (rows.length === 0) {
+    return (
+      <p className="mt-5 text-center text-[12.5px] text-fg-3">
+        Type <span className="kbd rounded-[4px] bg-sunken px-1 py-px">/</span> for skills ·{" "}
+        <span className="kbd rounded-[4px] bg-sunken px-1 py-px">⌘K</span> to jump anywhere
+      </p>
+    );
+  }
+
   return (
-    <div className="mx-auto my-auto flex w-full max-w-lg flex-col gap-3 px-4 py-10">
-      <div className="text-center">
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--mygo-accent)_14%,transparent)] text-[var(--mygo-accent)]">
-          <Sparkles className="h-5 w-5" />
-        </div>
-        <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-          {hasProviders ? "How can I help today?" : "Welcome to AI Chatbot"}
-        </h1>
-        <p className="mt-1 text-xs text-[var(--text-secondary)]">
-          {hasProviders
-            ? "Start typing below, use / to invoke skills, or press ⌘K to jump anywhere."
-            : "Add an AI provider to start chatting with Claude, GPT, Gemini, DeepSeek, or Ollama."}
-        </p>
-      </div>
-
-      {!hasProviders && (
+    <div className="mt-6 flex flex-col gap-1">
+      {rows.map((row, i) => (
         <div
-          data-testid="onboarding-add-provider"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-3.5"
+          key={row.key}
+          data-testid={row.testId}
+          style={{ animationDelay: `${80 + i * 50}ms` }}
+          className="rise-in flex items-center gap-3.5 rounded-[14px] px-3 py-2.5 transition-colors hover:bg-hover"
         >
-          <div className="flex items-center gap-3">
-            <KeyRound className="h-4 w-4 shrink-0 text-[var(--mygo-accent)]" />
-            <div>
-              <div className="text-xs font-semibold text-[var(--text-primary)]">Add Provider</div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                Keys are stored securely in macOS Keychain via mygo.Secrets.
-              </div>
-            </div>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-raised text-fg-2 shadow-raised [&_svg]:h-4 [&_svg]:w-4">
+            {row.icon}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-medium text-fg">{row.title}</div>
+            <div className="truncate text-[12px] text-fg-3">{row.detail}</div>
           </div>
-          <Button variant="primary" size="sm" onClick={() => openTab("providers")}>
-            Add Provider
-          </Button>
+          {row.action}
         </div>
-      )}
-
-      {detectedImports.length > 0 && (
-        <div
-          data-testid="onboarding-mcp-banner"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 p-3.5"
-        >
-          <div className="flex items-center gap-3">
-            <Plug className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
-            <div>
-              <div className="text-xs font-semibold text-[var(--text-primary)]">
-                Import MCP servers from {detectedImports.map((d) => d.source).join(" / ")}
-              </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                Review every command and argument before enabling.
-              </div>
-            </div>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => openTab("mcp")}>
-            Review Import
-          </Button>
-        </div>
-      )}
-
-      {unlinkedFolders.length > 0 && (
-        <div
-          data-testid="onboarding-skills-banner"
-          className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 p-3.5"
-        >
-          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-            <FolderGit2 className="h-4 w-4 text-[var(--text-secondary)]" />
-            <span>Detected local skills folders</span>
-          </div>
-          <div className="space-y-1.5">
-            {unlinkedFolders.map((dir) => (
-              <div key={dir} className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">{dir}</span>
-                <Button variant="secondary" size="xs" onClick={() => void handleLinkFolder(dir)}>
-                  Link Folder
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      ))}
     </div>
   );
 }
