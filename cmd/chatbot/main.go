@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"log"
+	"os"
 
 	appservice "github.com/IMCurie/ai-chatbot/app"
 	"github.com/egoist/mygo"
@@ -11,46 +13,45 @@ const appVersion = "0.1.0-dev"
 
 func main() {
 	a := mygo.App
-	// SetName must run first because it determines the user data directory.
 	a.SetName("AI Chatbot")
+	a.SetVersion(appVersion)
 
-	mygo.Bind(appservice.NewHealthService(appVersion))
+	if os.Getenv("MYGO_GENERATE") != "" {
+		appservice.NewPlaceholderRuntime(appVersion).BindAll()
+		if err := a.Run(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	opts := appservice.RuntimeOptions{
+		Version: appVersion,
+	}
+	if os.Getenv("CHATBOT_FIXTURE_MODE") == "1" {
+		opts.AdapterFactory = appservice.FixtureAdapterFactory
+	}
+
+	rt, err := appservice.OpenRuntime(context.Background(), opts)
+	if err != nil {
+		log.Fatal(err)
+	}
+	rt.BindAll()
+
+	desktop := appservice.NewDesktop(rt, appservice.DesktopOptions{})
+	desktop.InstallLifecycleHooks()
 
 	a.WhenReady(func() {
-		a.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
-			{Role: mygo.RoleAppMenu},
-			{Label: "File", Submenu: []*mygo.MenuItem{
-				{Role: mygo.RoleClose},
-			}},
-			{Role: mygo.RoleEditMenu},
-			{Role: mygo.RoleViewMenu},
-			{Role: mygo.RoleWindowMenu},
-		}))
-		openMainWindow()
-	})
-
-	a.OnWindowAllClosed(func() {})
-	a.OnActivate(func(hasVisibleWindows bool) {
-		if !hasVisibleWindows {
-			openMainWindow()
-		}
+		_ = a.RegisterURLScheme("aichatbot")
+		go func() {
+			_ = rt.StartMCP(context.Background())
+		}()
+		_ = rt.StartSkillWatchers(context.Background())
+		a.SetMenu(desktop.BuildMenu())
+		desktop.EnsureMainWindow()
+		go desktop.CheckForUpdates(context.Background())
 	})
 
 	if err := a.Run(); err != nil {
 		log.Fatal(err)
 	}
-}
-
-func openMainWindow() {
-	mygo.NewWindow(mygo.WindowOptions{
-		Title:           "AI Chatbot",
-		Width:           1120,
-		Height:          760,
-		MinWidth:        720,
-		MinHeight:       520,
-		TitleBarStyle:   mygo.TitleBarHidden,
-		TitleBarHeight:  44,
-		BackgroundColor: "light-dark(#ffffff, #1c1c1e)",
-		URL:             "/",
-	})
 }
