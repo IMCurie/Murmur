@@ -599,6 +599,40 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await expect(page.getByTestId("mcp-server-filesystem")).toBeVisible();
   });
 
+  test("4. title bar regions move the window: MyGo reads --app-region, since WebKit has no -webkit-app-region", async ({
+    page,
+  }) => {
+    await installE2EBridge(page, "streaming");
+
+    // MyGo's bridge (packages/bridge/src/bridge.ts) asks the pressed element for the
+    // inherited --app-region, and only engines that support it for -webkit-app-region.
+    const probe = () =>
+      page.evaluate(() => {
+        const regions = [...document.querySelectorAll<HTMLElement>(".macos-drag")];
+        return {
+          nativeSupported: CSS.supports("-webkit-app-region", "drag"),
+          regions: regions.map((el) => {
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + 4, r.top + 4)!;
+            return getComputedStyle(hit).getPropertyValue("--app-region").trim();
+          }),
+        };
+      });
+
+    await page.goto("/");
+    await expect(page.getByTestId("composer-input")).toBeVisible();
+    const chat = await probe();
+    expect(chat.nativeSupported).toBe(false);
+    expect(chat.regions.length).toBeGreaterThanOrEqual(2);
+    expect(chat.regions).toEqual(chat.regions.map(() => "drag"));
+
+    await page.getByTestId("open-settings-btn").click();
+    await expect(page.getByTestId("settings-panel-providers")).toBeVisible();
+    const settings = await probe();
+    expect(settings.regions.length).toBeGreaterThanOrEqual(2);
+    expect(settings.regions).toEqual(settings.regions.map(() => "drag"));
+  });
+
   test("3. Artifact Sandbox Security Gauntlet blocks parent DOM, window.mygo, mygo://, file://, and top navigation in real WebKit", async ({
     page,
   }) => {

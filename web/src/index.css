@@ -179,12 +179,17 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* MyGo reads the inherited custom property --app-region on mousedown; WKWebView
+   has no -webkit-app-region, which only Chromium engines honor. Buttons, inputs
+   and links inside a drag region stay clickable without no-drag. */
 .macos-drag {
+  --app-region: drag;
   -webkit-app-region: drag;
   user-select: none;
 }
 
 .macos-no-drag {
+  --app-region: no-drag;
   -webkit-app-region: no-drag;
 }
 
