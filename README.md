@@ -13,7 +13,7 @@ The application implements the following subsystems across `internal/`, `app/`, 
 | Web search and citations | Provider-native web search for Anthropic, OpenAI Responses, and Gemini, plus fallback `web_search` (Tavily, Exa, or Brave) and `web_fetch` tools that emit `source-url` citations. | `internal/tools/websearch`, `internal/tools/webfetch`, `internal/provider` |
 | Persistent MCP client | Long-lived connections via `modelcontextprotocol/go-sdk`, stdio and Streamable HTTP transports, OAuth 2.1 with `aichatbot://oauth/callback` deep links, `mcpServers` JSON import from Claude Desktop and Cursor, per-tool approval policies, stderr log capture, and MCP Apps `ui://` rendering. | `internal/mcp`, `app/mcp_service.go`, `web/src/features/artifact` |
 | Sandboxed Artifacts | `create_artifact` and `update_artifact` tools for `html`, `react`, `svg`, `mermaid`, and `markdown` with version history. Content renders in an opaque-origin `iframe` (`sandbox="allow-scripts"`) with strict CSP and host `OnWillNavigate` blocking. | `internal/tools/artifact`, `app/artifact_service.go`, `web/src/features/artifact` |
-| Agent Skills and command sandbox | `agentskills.io` discovery from installed and linked directories (`~/.agents/skills`, `~/.claude/skills`), slash (`/`) invocation, `load_skill` and `read_skill_file` tools, and `run_command` execution inside macOS Seatbelt (`sandbox-exec`) with workspace-only writes and default network denial. | `internal/skills`, `internal/tools/skill`, `internal/tools/command`, `internal/sandbox` |
+| Agent Skills and command sandbox | `agentskills.io` discovery from installed and linked folders (`~/.agents/skills` and `~/.claude/skills` are detected and suggested in **Settings** via `SkillService.DetectFolders`), slash (`/`) invocation, `load_skill` and `read_skill_file` tools, and `run_command` execution inside macOS Seatbelt (`sandbox-exec`) with workspace-only writes and default network denial. | `internal/skills`, `internal/tools/skill`, `internal/tools/command`, `internal/sandbox` |
 
 ## Repository layout
 
@@ -104,8 +104,10 @@ CGO_ENABLED=0 go build ./cmd/chatbot
 4. Launch the desktop binary in local fixture mode without live provider API keys:
 
 ```bash
-CHATBOT_FIXTURE_MODE=1 ./chatbot
+MYGO_FRONTEND_DIST=web/dist CHATBOT_FIXTURE_MODE=1 ./chatbot
 ```
+
+Passing `MYGO_FRONTEND_DIST=web/dist` serves the built frontend bundle from disk when you run a bare Go binary outside `mygo dev` or `mygo build`. In fixture mode, open **Settings**, save any provider entry, and refresh models so `fixture-chat` appears in the model selector.
 
 ## Run tests
 

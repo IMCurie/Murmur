@@ -123,12 +123,14 @@ go test -count=1 ./internal/provider/...
 
 ## Run fixture smoke mode and local development
 
-Start the desktop app with `CHATBOT_FIXTURE_MODE=1` to exercise the full MyGo window, SQLite persistence, attachments, and tool loop without live API keys:
+Start the desktop app with `MYGO_FRONTEND_DIST=web/dist` and `CHATBOT_FIXTURE_MODE=1` to exercise the full MyGo window, SQLite persistence, attachments, and tool loop without live API keys:
 
 ```bash
 pnpm --dir web run build
-CHATBOT_FIXTURE_MODE=1 CGO_ENABLED=0 go run ./cmd/chatbot
+MYGO_FRONTEND_DIST=web/dist CHATBOT_FIXTURE_MODE=1 CGO_ENABLED=0 go run ./cmd/chatbot
 ```
+
+Passing `MYGO_FRONTEND_DIST=web/dist` tells MyGo to serve the built assets from disk instead of returning `404 No frontend` on a bare Go binary. In fixture mode, open **Settings**, save any provider entry, and refresh models so `fixture-chat` appears in the model selector.
 
 In fixture mode, `app/fixture_adapter.go` exposes a `fixture-chat` model with deterministic prompts:
 
@@ -145,7 +147,7 @@ go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.12 dev
 
 ## Package, sign, and notarize a universal macOS release
 
-Release builds use the pinned `mygo` CLI (`v1.0.0-beta.12`) and `mygo.config.ts`, which writes output to `build/`.
+Release builds use the pinned `mygo` CLI (`v1.0.0-beta.12`) and `mygo.config.ts`, which writes `darwin/universal` artifacts to `build/darwin-universal/`.
 
 1. Install the pinned `mygo` CLI:
 
@@ -174,8 +176,8 @@ mygo build -platform darwin/universal -sign "Developer ID Application: <Your Nam
 5. Verify the signature and Gatekeeper assessment before shipping:
 
 ```bash
-codesign --verify --deep --strict "build/AI Chatbot.app"
-spctl --assess --type execute --verbose "build/AI Chatbot.app"
+codesign --verify --deep --strict "build/darwin-universal/AI Chatbot.app"
+spctl --assess --type execute --verbose "build/darwin-universal/AI Chatbot.app"
 ```
 
 Do not enable Mac App Store App Sandbox entitlements on the bundle. `internal/sandbox` launches nested `sandbox-exec` subprocesses for `run_command`, which requires direct distribution outside the Mac App Store.
