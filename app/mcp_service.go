@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,7 +12,13 @@ import (
 	"github.com/IMCurie/ai-chatbot/internal/domain"
 	"github.com/IMCurie/ai-chatbot/internal/mcp"
 	"github.com/IMCurie/ai-chatbot/internal/secrets"
+	"github.com/IMCurie/ai-chatbot/internal/tools"
+	"github.com/egoist/mygo"
 )
+
+const maxArgsPreviewBytes = 1024
+
+var ErrToolCallDenied = errors.New("mcp: tool call denied by user")
 
 type MCPHTTPAuthDTO struct {
 	Kind    domain.HTTPAuthKind `json:"kind"`
@@ -279,7 +286,76 @@ func (s *MCPService) CallTool(ctx context.Context, serverID, toolName string, ar
 	if name == "" {
 		return nil, errors.New("mcp: tool name is required")
 	}
+
+	qualifiedName := s.resolveQualifiedToolName(sid, name)
+	policies, err := s.loadToolPoliciesMap(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if tools.NeedsApproval(qualifiedName, args, policies, nil) {
+		approved, err := s.rt.confirmToolCall(mygo.CallerWindow(ctx), sid, name, args)
+		if err != nil {
+			return nil, err
+		}
+		if !approved {
+			return nil, ErrToolCallDenied
+		}
+	}
+
 	return s.rt.mcp.CallTool(ctx, sid, name, args)
+}
+
+func (s *MCPService) resolveQualifiedToolName(serverID domain.ServerID, toolName string) string {
+	for _, ti := range s.rt.mcp.ToolsSnapshot() {
+		if ti.ServerID == serverID && ti.Name == toolName {
+			return ti.QualifiedName
+		}
+	}
+	return mcp.QualifyToolName(serverID, toolName)
+}
+
+func (s *MCPService) loadToolPoliciesMap(ctx context.Context) (map[string]domain.ApprovalMode, error) {
+	list, err := s.rt.store.ListToolPolicies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]domain.ApprovalMode, len(list))
+	for _, p := range list {
+		out[p.Tool] = p.Mode
+	}
+	return out, nil
+}
+
+func defaultConfirmToolCall(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error) {
+	res, err := mygo.Dialog.Message(mygo.MessageOptions{
+		Parent:        parent,
+		Type:          mygo.MessageQuestion,
+		Title:         "Approve MCP Tool Call",
+		Message:       fmt.Sprintf("Allow MCP server %q to run tool %q?", serverID, toolName),
+		Detail:        formatToolArgsPreview(args),
+		Buttons:       []string{"Deny", "Allow"},
+		DefaultButton: 0,
+		CancelButton:  0,
+	})
+	if err != nil {
+		return false, err
+	}
+	return res.Button == 1, nil
+}
+
+func formatToolArgsPreview(args json.RawMessage) string {
+	trimmed := bytes.TrimSpace(args)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return "{}"
+	}
+	var formatted bytes.Buffer
+	if err := json.Indent(&formatted, trimmed, "", "  "); err == nil {
+		trimmed = formatted.Bytes()
+	}
+	if len(trimmed) > maxArgsPreviewBytes {
+		return string(trimmed[:maxArgsPreviewBytes]) + "\n…"
+	}
+	return string(trimmed)
 }
 
 func (s *MCPService) ReadResource(ctx context.Context, serverID, uri string) (mcp.ResourceContent, error) {

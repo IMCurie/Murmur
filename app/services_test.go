@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/IMCurie/ai-chatbot/internal/domain"
+	"github.com/IMCurie/ai-chatbot/internal/mcp"
 	"github.com/IMCurie/ai-chatbot/internal/provider"
 	"github.com/IMCurie/ai-chatbot/internal/secrets"
 	"github.com/IMCurie/ai-chatbot/internal/stream"
@@ -789,4 +790,156 @@ func TestFixtureAdapterModesAndSkillWatcher(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatalf("skill watcher did not detect newly added skill within timeout (events=%d)", capture.snapshotSkillsCount())
+}
+
+func TestMCPServiceCallToolEnforcesApprovalPolicy(t *testing.T) {
+	rt, _ := newTestRuntime(t, nil)
+	ctx := context.Background()
+
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable: %v", err)
+	}
+	if _, err := rt.MCP.Save(ctx, SaveMCPServerInput{
+		ID:      "helper",
+		Name:    "Helper",
+		Enabled: true,
+		Transport: MCPTransportDTO{
+			Kind:    "stdio",
+			Command: exe,
+			Env:     map[string]string{"GO_WANT_APP_MCP_HELPER": "1"},
+		},
+	}); err != nil {
+		t.Fatalf("Save stdio helper server: %v", err)
+	}
+	if err := rt.StartMCP(ctx); err != nil {
+		t.Fatalf("StartMCP: %v", err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	ready := false
+	for time.Now().Before(deadline) {
+		items, listErr := rt.MCP.List(ctx)
+		if listErr == nil && len(items) == 1 && items[0].Status.State == mcp.StateReady {
+			ready = true
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if !ready {
+		t.Fatalf("helper MCP server did not become ready")
+	}
+
+	apptest.Reset()
+	apptest.AnswerMessage(mygo.MessageResult{Button: 0})
+	if _, err := rt.MCP.CallTool(ctx, "helper", "echo", json.RawMessage(`{"text":"blocked"}`)); !errors.Is(err, ErrToolCallDenied) {
+		t.Fatalf("denied CallTool err = %v, want ErrToolCallDenied", err)
+	}
+	dialogs := apptest.Dialogs()
+	if len(dialogs) != 1 || dialogs[0].Message == nil {
+		t.Fatalf("expected 1 confirmation dialog on deny, got %+v", dialogs)
+	}
+	if !slices.Equal(dialogs[0].Message.Buttons, []string{"Deny", "Allow"}) || dialogs[0].Message.CancelButton != 0 {
+		t.Fatalf("unexpected dialog buttons/cancel: %+v", dialogs[0].Message)
+	}
+	if !strings.Contains(dialogs[0].Message.Detail, `"blocked"`) {
+		t.Fatalf("expected args preview in dialog detail, got %q", dialogs[0].Message.Detail)
+	}
+
+	apptest.Reset()
+	apptest.AnswerMessage(mygo.MessageResult{Button: 1})
+	res, err := rt.MCP.CallTool(ctx, "helper", "echo", json.RawMessage(`{"text":"allowed-ok"}`))
+	if err != nil {
+		t.Fatalf("allowed CallTool err = %v", err)
+	}
+	if !strings.Contains(string(res), "echo:allowed-ok") {
+		t.Fatalf("unexpected CallTool output: %s", string(res))
+	}
+	if got := apptest.Dialogs(); len(got) != 1 || !got[0].Answered {
+		t.Fatalf("expected 1 answered dialog on allow, got %+v", got)
+	}
+
+	qualified := mcp.QualifyToolName("helper", "echo")
+	if err := rt.MCP.SetToolPolicy(ctx, qualified, "auto"); err != nil {
+		t.Fatalf("SetToolPolicy auto: %v", err)
+	}
+	apptest.Reset()
+	autoRes, err := rt.MCP.CallTool(ctx, "helper", "echo", json.RawMessage(`{"text":"auto-ok"}`))
+	if err != nil {
+		t.Fatalf("auto policy CallTool err = %v", err)
+	}
+	if !strings.Contains(string(autoRes), "echo:auto-ok") {
+		t.Fatalf("unexpected auto CallTool output: %s", string(autoRes))
+	}
+	if got := apptest.Dialogs(); len(got) != 0 {
+		t.Fatalf("expected no dialog under auto policy, got %+v", got)
+	}
+}
+
+func TestSkillWatcherConcurrentFolderUpdatesAndClose(t *testing.T) {
+	var watchCalls sync.Mutex
+	callsAfterClose := 0
+	closed := false
+
+	rt, _ := newTestRuntime(t, func(o *RuntimeOptions) {
+		o.WatchFiles = func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error) {
+			watchCalls.Lock()
+			if closed {
+				callsAfterClose++
+			}
+			watchCalls.Unlock()
+			opts.Poll = true
+			opts.PollInterval = 25 * time.Millisecond
+			opts.Debounce = 10 * time.Millisecond
+			opts.MaxDelay = 25 * time.Millisecond
+			return mygo.WatchFiles(ctx, path, opts)
+		}
+	})
+	ctx := context.Background()
+
+	if err := rt.StartSkillWatchers(ctx); err != nil {
+		t.Fatalf("StartSkillWatchers: %v", err)
+	}
+
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+
+	var wg sync.WaitGroup
+	for i := range 6 {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			dir := dirA
+			if idx%2 == 1 {
+				dir = dirB
+			}
+			for range 5 {
+				_ = rt.Skill.AddFolder(ctx, dir)
+				_ = rt.Skill.RemoveFolder(ctx, dir)
+			}
+		}(i)
+	}
+
+	time.Sleep(15 * time.Millisecond)
+	if err := rt.Close(ctx); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	watchCalls.Lock()
+	closed = true
+	watchCalls.Unlock()
+
+	wg.Wait()
+
+	if err := rt.StartSkillWatchers(ctx); err != nil {
+		t.Fatalf("StartSkillWatchers after Close: %v", err)
+	}
+	if err := rt.syncSkillWatchers(ctx); err != nil {
+		t.Fatalf("syncSkillWatchers after Close: %v", err)
+	}
+	watchCalls.Lock()
+	leaked := callsAfterClose
+	watchCalls.Unlock()
+	if leaked != 0 {
+		t.Fatalf("watchers started after Close(): %d", leaked)
+	}
 }

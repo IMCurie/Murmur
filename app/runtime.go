@@ -50,6 +50,7 @@ type RuntimeOptions struct {
 	PickFiles        func(parent *mygo.Window) ([]string, error)
 	PickFolder       func(parent *mygo.Window) (string, error)
 	PickSkillSource  func(parent *mygo.Window) (string, error)
+	ConfirmToolCall  func(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error)
 	WatchFiles       func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error)
 	OnOpenSettings   func()
 	OnRunState       func(convID domain.ConversationID, state domain.RunState)
@@ -85,6 +86,7 @@ type Runtime struct {
 	pickFiles        func(parent *mygo.Window) ([]string, error)
 	pickFolder       func(parent *mygo.Window) (string, error)
 	pickSkillSource  func(parent *mygo.Window) (string, error)
+	confirmToolCall  func(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error)
 	watchFiles       func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error)
 
 	hookMu           sync.RWMutex
@@ -103,6 +105,7 @@ type Runtime struct {
 	watchCancel  context.CancelFunc
 	watchWG      sync.WaitGroup
 	watchStarted bool
+	watchClosed  bool
 	closeOnce    sync.Once
 
 	Health       *HealthService
@@ -236,6 +239,7 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 		pickFiles:        opts.PickFiles,
 		pickFolder:       opts.PickFolder,
 		pickSkillSource:  opts.PickSkillSource,
+		confirmToolCall:  opts.ConfirmToolCall,
 		watchFiles:       opts.WatchFiles,
 		onOpenSettings:   opts.OnOpenSettings,
 		onRunState:       opts.OnRunState,
@@ -386,6 +390,9 @@ func (r *Runtime) applyDefaultPlatformFuncs() {
 			return paths[0], nil
 		}
 	}
+	if r.confirmToolCall == nil {
+		r.confirmToolCall = defaultConfirmToolCall
+	}
 	if r.watchFiles == nil {
 		r.watchFiles = mygo.WatchFiles
 	}
@@ -425,19 +432,25 @@ func (r *Runtime) StartMCP(ctx context.Context) error {
 
 func (r *Runtime) StartSkillWatchers(ctx context.Context) error {
 	r.watchMu.Lock()
+	defer r.watchMu.Unlock()
+	if r.watchClosed {
+		return nil
+	}
 	r.watchStarted = true
-	r.watchMu.Unlock()
-	return r.syncSkillWatchers(ctx)
+	return r.syncSkillWatchersLocked(ctx)
 }
 
 func (r *Runtime) syncSkillWatchers(ctx context.Context) error {
+	r.watchMu.Lock()
+	defer r.watchMu.Unlock()
+	return r.syncSkillWatchersLocked(ctx)
+}
+
+func (r *Runtime) syncSkillWatchersLocked(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	r.watchMu.Lock()
-	started := r.watchStarted
-	r.watchMu.Unlock()
-	if !started || r.store == nil || r.watchFiles == nil {
+	if r.watchClosed || !r.watchStarted || r.store == nil || r.watchFiles == nil {
 		return nil
 	}
 
@@ -462,12 +475,10 @@ func (r *Runtime) syncSkillWatchers(ctx context.Context) error {
 		}
 	}
 
-	r.stopSkillWatchers()
+	r.stopSkillWatchersLocked()
 
 	watchCtx, cancel := context.WithCancel(context.Background())
-	r.watchMu.Lock()
 	r.watchCancel = cancel
-	r.watchMu.Unlock()
 
 	for _, dir := range dirs {
 		watcher, watchErr := r.watchFiles(watchCtx, dir, mygo.FileWatchOptions{
@@ -495,7 +506,7 @@ func (r *Runtime) syncSkillWatchers(ctx context.Context) error {
 				if len(events) == 0 {
 					continue
 				}
-				if _, rescanErr := r.rescanSkills(context.Background()); rescanErr == nil {
+				if _, rescanErr := r.rescanSkills(watchCtx); rescanErr == nil {
 					r.broadcastSkillsChanged()
 				}
 			}
@@ -504,15 +515,20 @@ func (r *Runtime) syncSkillWatchers(ctx context.Context) error {
 	return nil
 }
 
-func (r *Runtime) stopSkillWatchers() {
-	r.watchMu.Lock()
+func (r *Runtime) stopSkillWatchersLocked() {
 	cancel := r.watchCancel
 	r.watchCancel = nil
-	r.watchMu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
 	r.watchWG.Wait()
+}
+
+func (r *Runtime) closeSkillWatchers() {
+	r.watchMu.Lock()
+	r.watchClosed = true
+	r.stopSkillWatchersLocked()
+	r.watchMu.Unlock()
 }
 
 func (r *Runtime) Close(ctx context.Context) error {
@@ -521,7 +537,7 @@ func (r *Runtime) Close(ctx context.Context) error {
 	}
 	var closeErr error
 	r.closeOnce.Do(func() {
-		r.stopSkillWatchers()
+		r.closeSkillWatchers()
 		if r.runs != nil {
 			r.runs.StopAll()
 		}

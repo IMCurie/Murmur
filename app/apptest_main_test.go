@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"sync"
 	"testing"
+
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/IMCurie/ai-chatbot/internal/secrets"
 	"github.com/egoist/mygo"
@@ -12,7 +15,36 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if os.Getenv("GO_WANT_APP_MCP_HELPER") == "1" {
+		if err := runTestMCPHelperServer(); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	os.Exit(apptest.Run(m))
+}
+
+func runTestMCPHelperServer() error {
+	srv := sdkmcp.NewServer(&sdkmcp.Implementation{
+		Name:    "app-test-mcp-helper",
+		Version: "1.0.0",
+	}, nil)
+	srv.AddTool(&sdkmcp.Tool{
+		Name:        "echo",
+		Description: "Echoes text",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}`),
+	}, func(_ context.Context, req *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
+		var args struct {
+			Text string `json:"text"`
+		}
+		if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
+			return nil, err
+		}
+		return &sdkmcp.CallToolResult{
+			Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: "echo:" + args.Text}},
+		}, nil
+	})
+	return srv.Run(context.Background(), &sdkmcp.StdioTransport{})
 }
 
 type eventCapture struct {

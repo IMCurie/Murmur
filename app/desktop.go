@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -38,7 +39,10 @@ type Desktop struct {
 func NewDesktop(rt *Runtime, opts DesktopOptions) *Desktop {
 	devURL := strings.TrimSpace(opts.DevURL)
 	if devURL == "" && mygo.IsDev() {
-		devURL = defaultDevFrontendURL
+		devURL = strings.TrimSpace(os.Getenv("MYGO_DEV_URL"))
+		if devURL == "" {
+			devURL = defaultDevFrontendURL
+		}
 	}
 	d := &Desktop{
 		rt:     rt,
