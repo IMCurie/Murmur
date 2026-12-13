@@ -6,6 +6,9 @@ import type { InstallPreview } from "../../bridge/mygo";
 import { useSkillsStore } from "../../stores/skillsStore";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { cn } from "../../ui/cn";
+import { Menu, MenuSeparator, menuItemClass } from "../../ui/Menu";
+import { dangerItemClass, Group, GroupRow, IconTile, RowMenu, rowInputClass, SettingsHeader } from "../../ui/Settings";
 import { ModalDialog } from "../../ui/Dialog";
 import { Switch } from "../../ui/Switch";
 
@@ -75,178 +78,183 @@ export function SkillsTab() {
   };
 
   return (
-    <div data-testid="settings-panel-skills" className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">Skills</h2>
-          <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
-            Install Agent Skills or link external folders. Linked skills are disabled by default and reload live on edit.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button variant="primary" size="xs" onClick={() => void handlePickInstall()}>
-            <PackagePlus className="h-3.5 w-3.5" />
-            Install Skill
-          </Button>
-          <Button variant="secondary" size="xs" onClick={() => void handlePickFolder()}>
-            <FolderPlus className="h-3.5 w-3.5" />
-            Link Folder
-          </Button>
-        </div>
-      </div>
+    <div data-testid="settings-panel-skills">
+      <SettingsHeader
+        title="Skills"
+        description="Instructions and scripts the model loads when a task calls for them. Skills from linked folders start off and reload when you edit them."
+        action={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => void handlePickFolder()}>
+              <FolderPlus className="h-3.5 w-3.5" />
+              Link Folder
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => void handlePickInstall()}>
+              <PackagePlus className="h-3.5 w-3.5" />
+              Install Skill
+            </Button>
+          </>
+        }
+      />
 
       {conflicts.length > 0 && (
-        <div className="space-y-1.5 rounded-[12px] border border-[color-mix(in_srgb,var(--warning)_25%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-3 text-[12.5px] text-warning">
+        <div className="mb-6 space-y-1 rounded-[10px] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-3.5 py-3 text-[12px] text-warning">
           <div className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle className="h-3.5 w-3.5" />
-            <span>Skill Name Conflicts</span>
+            Two skills share a name
           </div>
           {conflicts.map((c) => (
-            <div key={`${c.name}-${c.shadowedDir}`} className="text-[11.5px]">
-              <strong>{c.name}</strong>: active from <code>{c.winnerDir}</code> ({c.winnerSource}), shadows{" "}
-              <code>{c.shadowedDir}</code> ({c.shadowedSource}).
+            <div key={`${c.name}-${c.shadowedDir}`} className="text-fg-2">
+              <strong className="font-medium text-fg">{c.name}</strong> loads from <code>{c.winnerDir}</code> ({c.winnerSource})
+              and hides <code>{c.shadowedDir}</code> ({c.shadowedSource}).
             </div>
           ))}
         </div>
       )}
 
       {unlinkedDetected.length > 0 && (
-        <div className="space-y-2 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3">
-          <div className="text-[12.5px] font-semibold text-fg">Detected Skill Folders</div>
+        <Group title="Found on This Mac">
           {unlinkedDetected.map((dir) => (
-            <div key={dir} className="flex items-center justify-between gap-2 text-[12.5px]">
-              <span className="truncate font-mono text-[11.5px] text-fg-2">{dir}</span>
-              <Button variant="secondary" size="xs" onClick={() => void addFolder(dir)}>
+            <GroupRow
+              key={dir}
+              icon={<FolderOpen className="h-4 w-4 shrink-0 text-fg-3" />}
+              title={<span className="font-mono text-[12px] font-normal">{dir}</span>}
+            >
+              <Button variant="secondary" size="sm" onClick={() => void addFolder(dir)}>
                 Link
               </Button>
-            </div>
+            </GroupRow>
           ))}
-        </div>
+        </Group>
       )}
 
-      <div className="space-y-2">
+      <Group title={skills.length > 0 ? `${skills.length} Skills` : "Skills"}>
         {skills.length === 0 ? (
-          <div className="rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-6 text-center text-[12.5px] text-fg-3">
-            No skills installed or linked yet.
-          </div>
+          <div className="px-4 py-7 text-center text-[12.5px] text-fg-3">No skills yet. Install one or link a folder.</div>
         ) : (
           skills.map((skill) => (
-            <div
+            <GroupRow
               key={skill.dir}
               data-testid={`skill-row-${skill.name}`}
-              className="flex items-start justify-between gap-3 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3"
+              icon={
+                <IconTile color={skill.source === "installed" ? "#e0782f" : "#7a7770"}>
+                  {skill.name.slice(0, 1).toUpperCase()}
+                </IconTile>
+              }
+              title={skill.name}
+              tags={
+                <>
+                  {skill.source === "linked" && <Badge tone="neutral">Linked</Badge>}
+                  {skill.hasScripts && <Badge tone="warning">Scripts</Badge>}
+                </>
+              }
+              detail={
+                skill.warnings && skill.warnings.length > 0 ? (
+                  <span className="text-warning">{skill.warnings.join(" · ")}</span>
+                ) : (
+                  <span title={skill.compatibility ? `Compatibility: ${skill.compatibility}` : undefined}>
+                    {skill.description}
+                  </span>
+                )
+              }
             >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[12.5px] font-semibold text-fg">{skill.name}</span>
-                  <Badge tone={skill.source === "installed" ? "accent" : "neutral"}>{skill.source}</Badge>
-                  {skill.hasScripts && <Badge tone="warning">Has scripts</Badge>}
-                </div>
-                <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">{skill.description}</p>
-                {skill.compatibility && (
-                  <p className="mt-0.5 text-[11.5px] text-fg-3">
-                    Compatibility: {skill.compatibility}
-                  </p>
-                )}
-                {skill.warnings && skill.warnings.length > 0 && (
-                  <div className="mt-1 text-[11.5px] text-warning">
-                    {skill.warnings.join(" · ")}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="Reveal in Finder"
+              <RowMenu label={`More actions for ${skill.name}`}>
+                <Menu.Item
                   aria-label={`Reveal ${skill.name} in Finder`}
+                  className={menuItemClass}
                   onClick={() => void reveal(skill.dir)}
                 >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                </Button>
+                  <FolderOpen className="h-4 w-4 text-fg-3" />
+                  Show in Finder
+                </Menu.Item>
                 {skill.source === "installed" && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    title="Move to Trash"
-                    aria-label={`Uninstall ${skill.name}`}
-                    onClick={() => {
-                      void uninstall(skill.name)
-                        .then(() => toast.success(`Moved "${skill.name}" to Trash`))
-                        .catch((err) => toast.error(err instanceof Error ? err.message : "Uninstall failed"));
-                    }}
-                    className="text-danger hover:bg-[color-mix(in_srgb,var(--danger)_8%,transparent)]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <>
+                    <MenuSeparator />
+                    <Menu.Item
+                      aria-label={`Uninstall ${skill.name}`}
+                      className={dangerItemClass}
+                      onClick={() => {
+                        void uninstall(skill.name)
+                          .then(() => toast.success(`Moved "${skill.name}" to Trash`))
+                          .catch((err) => toast.error(err instanceof Error ? err.message : "Uninstall failed"));
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Move to Trash
+                    </Menu.Item>
+                  </>
                 )}
-                <Switch
-                  checked={skill.enabled}
-                  aria-label={`Enable skill ${skill.name}`}
-                  onCheckedChange={(checked) => void setEnabled(skill.dir, checked)}
-                />
-              </div>
-            </div>
+              </RowMenu>
+              <Switch
+                checked={skill.enabled}
+                aria-label={`Enable skill ${skill.name}`}
+                onCheckedChange={(checked) => void setEnabled(skill.dir, checked)}
+              />
+            </GroupRow>
           ))
         )}
-      </div>
+      </Group>
 
-      <div className="space-y-2.5 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4">
-        <h3 className="text-[13px] font-semibold text-fg">Linked Folders</h3>
-        {linkedDirs.length > 0 && (
-          <div className="space-y-1.5">
-            {linkedDirs.map((dir) => (
-              <div
-                key={dir}
-                className="flex items-center justify-between gap-2 rounded-[8px] bg-elevated px-2.5 py-1.5 text-[12.5px]"
-              >
-                <span className="truncate font-mono text-[11.5px] text-fg">{dir}</span>
-                <Button variant="ghost" size="xs" onClick={() => void removeFolder(dir)}>
-                  Unlink
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="flex gap-2">
+      <Group title="Linked Folders">
+        {linkedDirs.map((dir) => (
+          <GroupRow
+            key={dir}
+            icon={<FolderOpen className="h-4 w-4 shrink-0 text-fg-3" />}
+            title={<span className="font-mono text-[12px] font-normal">{dir}</span>}
+          >
+            <Button variant="ghost" size="sm" onClick={() => void removeFolder(dir)}>
+              Unlink
+            </Button>
+          </GroupRow>
+        ))}
+        <form
+          className="flex items-center gap-2 px-3.5 py-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const dir = newFolderPath.trim();
+            if (!dir) return;
+            void addFolder(dir)
+              .then(() => {
+                setNewFolderPath("");
+                toast.success("Folder linked");
+              })
+              .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to link folder"));
+          }}
+        >
           <input
             type="text"
+            aria-label="Folder to link"
             value={newFolderPath}
             onChange={(e) => setNewFolderPath(e.target.value)}
-            placeholder="~/.agents/skills"
-            className="h-8 flex-1 rounded-[8px] field px-2.5 font-mono text-[12.5px]"
+            placeholder="Folder path, e.g. ~/.agents/skills"
+            className={cn(rowInputClass, "flex-1 font-mono placeholder:font-sans")}
           />
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!newFolderPath.trim()}
-            onClick={() => {
-              void addFolder(newFolderPath.trim())
-                .then(() => {
-                  setNewFolderPath("");
-                  toast.success("Folder linked");
-                })
-                .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to link folder"));
-            }}
-          >
+          <Button type="submit" variant="secondary" size="sm" disabled={!newFolderPath.trim()}>
             Add Folder
           </Button>
-        </div>
+        </form>
+      </Group>
 
-        <div className="flex gap-2 border-t border-line pt-3">
+      <Group title="Install from a Path" footer="A .zip, a .skill file, or a folder with a SKILL.md. You review its files before anything is copied.">
+        <form
+          className="flex items-center gap-2 px-3.5 py-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handlePreviewPath();
+          }}
+        >
           <input
             type="text"
+            aria-label="Skill path to install"
             value={installPath}
             onChange={(e) => setInstallPath(e.target.value)}
-            placeholder="Path to .zip, .skill, or folder to preview install"
-            className="h-8 flex-1 rounded-[8px] field px-2.5 font-mono text-[12.5px]"
+            placeholder="~/Downloads/brand-voice.skill"
+            className={cn(rowInputClass, "flex-1 font-mono placeholder:font-sans")}
           />
-          <Button variant="secondary" size="sm" disabled={!installPath.trim()} onClick={() => void handlePreviewPath()}>
+          <Button type="submit" variant="secondary" size="sm" disabled={!installPath.trim()}>
             Preview Install
           </Button>
-        </div>
-      </div>
+        </form>
+      </Group>
 
       <ModalDialog
         open={Boolean(preview)}

@@ -1,18 +1,33 @@
-import { FileJson, KeyRound, Plus, RefreshCw, Terminal, Trash2 } from "lucide-react";
+import { ChevronRight, FileJson, Globe, Plus, RefreshCw, Terminal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { MCPImportPreviewDTO, SaveMCPServerInput, ServerState } from "../../bridge/mygo";
 import { useMCPStore } from "../../stores/mcpStore";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { cn } from "../../ui/cn";
 import { ModalDialog } from "../../ui/Dialog";
+import { Menu, MenuSeparator, menuItemClass } from "../../ui/Menu";
+import {
+  dangerItemClass,
+  formInputClass,
+  formLabelClass,
+  Group,
+  GroupBody,
+  GroupRow,
+  IconTile,
+  RowMenu,
+  rowSelectClass,
+  SettingsHeader,
+  StatusText,
+} from "../../ui/Settings";
 
-const STATE_TONE: Record<ServerState, "success" | "accent" | "warning" | "danger" | "neutral"> = {
-  ready: "success",
-  connecting: "accent",
-  "needs-auth": "warning",
-  failed: "danger",
-  disabled: "neutral",
+const STATE: Record<ServerState, { tone: "success" | "accent" | "warning" | "danger" | "neutral"; label: string }> = {
+  ready: { tone: "success", label: "Connected" },
+  connecting: { tone: "accent", label: "Connecting…" },
+  "needs-auth": { tone: "warning", label: "Needs sign-in" },
+  failed: { tone: "danger", label: "Failed" },
+  disabled: { tone: "neutral", label: "Off" },
 };
 
 export function McpTab() {
@@ -44,6 +59,15 @@ export function McpTab() {
   const [importPreview, setImportPreview] = useState<MCPImportPreviewDTO[] | null>(null);
   const [selectedImportIds, setSelectedImportIds] = useState<Set<string>>(new Set());
   const [logModalServerId, setLogModalServerId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const toggleTools = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const policyMap = new Map(toolPolicies.map((p) => [p.tool, p.mode]));
 
@@ -143,247 +167,235 @@ export function McpTab() {
   };
 
   return (
-    <div data-testid="settings-panel-mcp" className="space-y-5">
-      <div>
-        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">MCP Servers</h2>
-        <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
-          Manage persistent stdio and Streamable HTTP MCP servers, review imports before enabling, and set tool approval policies.
-        </p>
-      </div>
+    <div data-testid="settings-panel-mcp">
+      <SettingsHeader
+        title="MCP Servers"
+        description="Local stdio and remote Streamable HTTP servers that give the model tools. Review every import before it runs, and choose which tools ask first."
+      />
 
       {detectedImports.length > 0 && (
-        <div className="space-y-2 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3.5">
-          <div className="text-[12.5px] font-semibold text-fg">Detected Configurations</div>
+        <Group title="Found on This Mac">
           {detectedImports.map((det) => (
-            <div key={det.path} className="flex items-center justify-between gap-2 text-[12.5px]">
-              <div className="min-w-0">
-                <div className="font-medium text-fg">
-                  {det.source} ({det.serverCount} servers)
-                </div>
-                <div className="truncate font-mono text-[11.5px] text-fg-3">{det.path}</div>
-              </div>
-              <Button variant="secondary" size="xs" onClick={() => void handlePreviewFile(det.path)}>
+            <GroupRow
+              key={det.path}
+              icon={<FileJson className="h-4 w-4 shrink-0 text-fg-3" />}
+              title={det.source}
+              tags={<Badge tone="neutral">{det.serverCount} servers</Badge>}
+              detail={<span className="font-mono">{det.path}</span>}
+            >
+              <Button variant="secondary" size="sm" onClick={() => void handlePreviewFile(det.path)}>
                 Preview Import
               </Button>
-            </div>
+            </GroupRow>
           ))}
-        </div>
+        </Group>
       )}
 
-      <div className="space-y-2">
+      <Group title="Servers">
+        {servers.length === 0 && (
+          <div className="px-4 py-7 text-center text-[12.5px] text-fg-3">No servers yet. Import a config or add one below.</div>
+        )}
         {servers.map((item) => {
-          const st = item.status.state;
+          const id = item.server.id;
+          const state = STATE[item.status.state] ?? STATE.disabled;
+          const transport = item.server.transport;
+          const target =
+            transport.kind === "stdio" ? `${transport.command ?? ""} ${(transport.args ?? []).join(" ")}`.trim() : transport.url;
+          const open = expanded.has(id);
           return (
-            <div
-              key={item.server.id}
-              data-testid={`mcp-server-${item.server.id}`}
-              className="space-y-2.5 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-3.5"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[12.5px] font-semibold text-fg">{item.server.name}</span>
-                    <Badge tone={STATE_TONE[st] ?? "neutral"}>{st}</Badge>
-                    <Badge tone="neutral">{item.server.transport.kind}</Badge>
-                    <span className="text-[11.5px] text-fg-3">{item.toolCount} tools</span>
-                  </div>
-                  <div className="mt-0.5 truncate font-mono text-[11.5px] text-fg-2">
-                    {item.server.transport.kind === "stdio"
-                      ? `${item.server.transport.command ?? ""} ${(item.server.transport.args ?? []).join(" ")}`.trim()
-                      : item.server.transport.url}
-                  </div>
-                  {item.status.error && (
-                    <div className="mt-1 text-[11.5px] text-danger">{item.status.error}</div>
-                  )}
-                </div>
+            <div key={id} data-testid={`mcp-server-${id}`}>
+              <GroupRow
+                icon={
+                  <IconTile color={transport.kind === "stdio" ? "#3a3936" : "#3b82f6"}>
+                    {transport.kind === "stdio" ? <Terminal /> : <Globe />}
+                  </IconTile>
+                }
+                title={item.server.name}
+                detail={
+                  <>
+                    <StatusText tone={state.tone}>{state.label}</StatusText>
+                    {item.status.error ? (
+                      <span className="text-danger"> · {item.status.error}</span>
+                    ) : (
+                      <span className="font-mono"> · {target}</span>
+                    )}
+                  </>
+                }
+              >
+                {item.status.state === "needs-auth" && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      void startOAuth(id)
+                        .then(() => toast.info("Opened sign-in in your browser."))
+                        .catch((err) => toast.error(err instanceof Error ? err.message : "OAuth failed"));
+                    }}
+                  >
+                    Sign In
+                  </Button>
+                )}
+                {item.tools.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={open}
+                    onClick={() => toggleTools(id)}
+                    className="tabular text-fg-2"
+                  >
+                    {item.tools.length} tools
+                    <ChevronRight
+                      className={cn("h-3.5 w-3.5 transition-transform duration-150 ease-[var(--ease-out)]", open && "rotate-90")}
+                    />
+                  </Button>
+                )}
+                <RowMenu label={`More actions for ${item.server.name}`}>
+                  <Menu.Item className={menuItemClass} onClick={() => void handleShowLogs(id)}>
+                    <Terminal className="h-4 w-4 text-fg-3" />
+                    Show Logs
+                  </Menu.Item>
+                  <Menu.Item aria-label="Reconnect server" className={menuItemClass} onClick={() => void reconnectServer(id)}>
+                    <RefreshCw className="h-4 w-4 text-fg-3" />
+                    Reconnect
+                  </Menu.Item>
+                  <MenuSeparator />
+                  <Menu.Item aria-label="Delete server" className={dangerItemClass} onClick={() => void deleteServer(id)}>
+                    <Trash2 className="h-4 w-4" />
+                    Remove Server
+                  </Menu.Item>
+                </RowMenu>
+              </GroupRow>
 
-                <div className="flex shrink-0 items-center gap-1">
-                  {st === "needs-auth" && (
-                    <Button
-                      variant="primary"
-                      size="xs"
-                      onClick={() => {
-                        void startOAuth(item.server.id)
-                          .then(() => toast.info("Opened OAuth login in your browser."))
-                          .catch((err) => toast.error(err instanceof Error ? err.message : "OAuth failed"));
-                      }}
+              {open &&
+                item.tools.map((tool) => (
+                  <div
+                    key={tool.qualifiedName}
+                    className="flex min-h-[36px] items-center gap-3 py-1 pl-[52px] pr-3.5 shadow-[inset_0_0.5px_0_var(--border-subtle)]"
+                  >
+                    <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-fg-2">{tool.name}</span>
+                    <select
+                      aria-label={`Policy for ${tool.name}`}
+                      value={policyMap.get(tool.qualifiedName) ?? "ask"}
+                      onChange={(e) => void setToolPolicy(tool.qualifiedName, e.target.value as "ask" | "auto")}
+                      className={rowSelectClass}
                     >
-                      <KeyRound className="h-3 w-3" />
-                      Login
-                    </Button>
-                  )}
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => void handleShowLogs(item.server.id)}
-                  >
-                    <Terminal className="h-3 w-3" />
-                    Logs
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    title="Reconnect"
-                    aria-label="Reconnect server"
-                    onClick={() => void reconnectServer(item.server.id)}
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Delete server"
-                    onClick={() => void deleteServer(item.server.id)}
-                    className="text-danger hover:bg-[color-mix(in_srgb,var(--danger)_8%,transparent)]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-
-              {item.tools.length > 0 && (
-                <div className="space-y-1 border-t border-line pt-2">
-                  <div className="text-[11.5px] font-semibold text-fg-3">
-                    Tool Approval Policies
+                      <option value="ask">Ask every time</option>
+                      <option value="auto">Always allow</option>
+                    </select>
                   </div>
-                  {item.tools.map((tool) => {
-                    const mode = policyMap.get(tool.qualifiedName) ?? "ask";
-                    return (
-                      <div key={tool.qualifiedName} className="flex items-center justify-between gap-2 text-[12.5px]">
-                        <span className="truncate font-mono text-[11.5px] text-fg">
-                          {tool.name}
-                        </span>
-                        <select
-                          aria-label={`Policy for ${tool.name}`}
-                          value={mode}
-                          onChange={(e) => {
-                            const next = e.target.value as "ask" | "auto";
-                            void setToolPolicy(tool.qualifiedName, next);
-                          }}
-                          className="h-6 rounded field px-1.5 text-[11.5px] text-fg"
-                        >
-                          <option value="ask">Ask every time</option>
-                          <option value="auto">Auto-approve</option>
-                        </select>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                ))}
             </div>
           );
         })}
-      </div>
+      </Group>
 
-      <div className="space-y-3 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4">
-        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-fg">
-          <FileJson className="h-4 w-4 text-accent" />
-          <span>Import mcpServers JSON (Claude Desktop / Cursor format)</span>
-        </div>
-        <textarea
-          data-testid="mcp-import-json-input"
-          value={importJson}
-          onChange={(e) => setImportJson(e.target.value)}
-          rows={4}
-          placeholder='{"mcpServers": {"filesystem": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]}}}'
-          className="w-full rounded-[8px] field p-2.5 font-mono text-[12.5px] text-fg"
-        />
-        <div className="flex justify-end">
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="mcp-preview-import-btn"
-            disabled={!importJson.trim()}
-            onClick={() => void handlePreviewJson()}
-          >
-            Preview Import
-          </Button>
-        </div>
-      </div>
-
-      <div className="space-y-3 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4">
-        <h3 className="text-[13px] font-semibold text-fg">Add MCP Server Manually</h3>
-        <div className="grid grid-cols-2 gap-3 text-[12.5px]">
-          <label className="space-y-1">
-            <span className="text-fg-2">Transport</span>
-            <select
-              value={transportKind}
-              onChange={(e) => setTransportKind(e.target.value as "stdio" | "http")}
-              className="h-8 w-full rounded-[8px] field px-2 text-[12.5px]"
+      <Group title="Import JSON" footer="Paste an mcpServers block from Claude Desktop or Cursor. Nothing runs until you confirm the preview.">
+        <GroupBody>
+          <textarea
+            data-testid="mcp-import-json-input"
+            aria-label="mcpServers JSON"
+            value={importJson}
+            onChange={(e) => setImportJson(e.target.value)}
+            rows={4}
+            placeholder='{"mcpServers": {"filesystem": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]}}}'
+            className="field block w-full resize-y rounded-[8px] p-2.5 font-mono text-[12px] text-fg"
+          />
+          <div className="flex justify-end">
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="mcp-preview-import-btn"
+              disabled={!importJson.trim()}
+              onClick={() => void handlePreviewJson()}
             >
-              <option value="stdio">stdio (local command)</option>
-              <option value="http">Streamable HTTP (remote)</option>
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="text-fg-2">Name</span>
-            <input
-              type="text"
-              value={serverName}
-              onChange={(e) => setServerName(e.target.value)}
-              placeholder="Filesystem"
-              className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px]"
-            />
-          </label>
-        </div>
-
-        {transportKind === "stdio" ? (
-          <div className="grid grid-cols-2 gap-3 text-[12.5px]">
-            <label className="space-y-1">
-              <span className="text-fg-2">Command</span>
-              <input
-                type="text"
-                value={command}
-                onChange={(e) => setCommand(e.target.value)}
-                placeholder="npx"
-                className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px]"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-fg-2">Arguments (space-separated)</span>
-              <input
-                type="text"
-                value={argsText}
-                onChange={(e) => setArgsText(e.target.value)}
-                placeholder="-y @modelcontextprotocol/server-filesystem /tmp"
-                className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px]"
-              />
-            </label>
+              Preview Import
+            </Button>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 text-[12.5px]">
-            <label className="space-y-1">
-              <span className="text-fg-2">Endpoint URL</span>
+        </GroupBody>
+      </Group>
+
+      <Group title="Add a Server">
+        <GroupBody>
+          <div className="grid grid-cols-2 gap-3">
+            <label className={formLabelClass}>
+              <span>Name</span>
               <input
                 type="text"
-                value={httpURL}
-                onChange={(e) => setHttpURL(e.target.value)}
-                placeholder="https://mcp.example.com/mcp"
-                className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px]"
+                value={serverName}
+                onChange={(e) => setServerName(e.target.value)}
+                placeholder="Filesystem"
+                className={formInputClass}
               />
             </label>
-            <label className="space-y-1">
-              <span className="text-fg-2">Authentication</span>
+            <label className={formLabelClass}>
+              <span>Transport</span>
               <select
-                value={httpAuthKind}
-                onChange={(e) => setHttpAuthKind(e.target.value as "none" | "oauth" | "headers")}
-                className="h-8 w-full rounded-[8px] field px-2 text-[12.5px]"
+                value={transportKind}
+                onChange={(e) => setTransportKind(e.target.value as "stdio" | "http")}
+                className={formInputClass}
               >
-                <option value="none">None</option>
-                <option value="oauth">OAuth 2.1</option>
-                <option value="headers">Custom Headers</option>
+                <option value="stdio">Local command (stdio)</option>
+                <option value="http">Remote (Streamable HTTP)</option>
               </select>
             </label>
+            {transportKind === "stdio" ? (
+              <>
+                <label className={formLabelClass}>
+                  <span>Command</span>
+                  <input
+                    type="text"
+                    value={command}
+                    onChange={(e) => setCommand(e.target.value)}
+                    placeholder="npx"
+                    className={cn(formInputClass, "font-mono")}
+                  />
+                </label>
+                <label className={formLabelClass}>
+                  <span>Arguments</span>
+                  <input
+                    type="text"
+                    value={argsText}
+                    onChange={(e) => setArgsText(e.target.value)}
+                    placeholder="-y @modelcontextprotocol/server-filesystem /tmp"
+                    className={cn(formInputClass, "font-mono")}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className={formLabelClass}>
+                  <span>Endpoint URL</span>
+                  <input
+                    type="text"
+                    value={httpURL}
+                    onChange={(e) => setHttpURL(e.target.value)}
+                    placeholder="https://mcp.example.com/mcp"
+                    className={cn(formInputClass, "font-mono")}
+                  />
+                </label>
+                <label className={formLabelClass}>
+                  <span>Authentication</span>
+                  <select
+                    value={httpAuthKind}
+                    onChange={(e) => setHttpAuthKind(e.target.value as "none" | "oauth" | "headers")}
+                    className={formInputClass}
+                  >
+                    <option value="none">None</option>
+                    <option value="oauth">OAuth 2.1</option>
+                    <option value="headers">Custom headers</option>
+                  </select>
+                </label>
+              </>
+            )}
           </div>
-        )}
-
-        <div className="flex justify-end">
-          <Button variant="primary" size="sm" onClick={() => void handleAddServer()}>
-            <Plus className="h-3.5 w-3.5" />
-            Add Server
-          </Button>
-        </div>
-      </div>
+          <div className="flex justify-end">
+            <Button variant="primary" size="sm" onClick={() => void handleAddServer()}>
+              <Plus className="h-3.5 w-3.5" />
+              Add Server
+            </Button>
+          </div>
+        </GroupBody>
+      </Group>
 
       <ModalDialog
         open={Boolean(importPreview)}

@@ -1,9 +1,11 @@
-import { Plus, Save, X } from "lucide-react";
+import { FolderOpen, Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { ModelRef } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { Button } from "../../ui/Button";
+import { cn } from "../../ui/cn";
+import { Group, GroupRow, rowInputClass, rowSelectClass, SettingsHeader } from "../../ui/Settings";
 import { Switch } from "../../ui/Switch";
 
 function encodeModelRef(ref?: ModelRef): string {
@@ -56,134 +58,111 @@ export function GeneralTab() {
     }
   };
 
-  return (
-    <div data-testid="settings-panel-general" className="space-y-5">
-      <div>
-        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">General</h2>
-        <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
-          Configure default models, tool loop limits, and Seatbelt command sandbox permissions.
-        </p>
-      </div>
+  const modelOptions = enabledModels.map((m) => (
+    <option key={encodeModelRef(m.ref)} value={encodeModelRef(m.ref)}>
+      {m.displayName}
+    </option>
+  ));
 
-      <div className="space-y-4 rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-4 text-[12.5px]">
-        <label className="block space-y-1">
-          <span className="font-medium text-fg-2">Default Chat Model</span>
+  const addPath = () => {
+    const trimmed = newPath.trim();
+    if (!trimmed) return;
+    if (!allowedReadPaths.includes(trimmed)) setAllowedReadPaths((prev) => [...prev, trimmed]);
+    setNewPath("");
+  };
+
+  return (
+    <div data-testid="settings-panel-general">
+      <SettingsHeader
+        title="General"
+        description="Default models, how long a tool loop may run, and what the command sandbox can reach."
+      />
+
+      <Group title="Models">
+        <GroupRow title="Default chat model" detail="Used for new conversations.">
           <select
+            aria-label="Default Chat Model"
             value={defaultModel}
             onChange={(e) => setDefaultModel(e.target.value)}
-            className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg"
+            className={rowSelectClass}
           >
-            <option value="">Auto (first enabled model)</option>
-            {enabledModels.map((m) => (
-              <option key={encodeModelRef(m.ref)} value={encodeModelRef(m.ref)}>
-                {m.displayName} ({m.ref.provider})
-              </option>
-            ))}
+            <option value="">Automatic</option>
+            {modelOptions}
           </select>
-        </label>
-
-        <label className="block space-y-1">
-          <span className="font-medium text-fg-2">Title Generation Model</span>
+        </GroupRow>
+        <GroupRow title="Title generation" detail="Names conversations after the first reply.">
           <select
+            aria-label="Title Generation Model"
             value={titleModel}
             onChange={(e) => setTitleModel(e.target.value)}
-            className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg"
+            className={rowSelectClass}
           >
-            <option value="">Auto (cheapest enabled model)</option>
-            {enabledModels.map((m) => (
-              <option key={encodeModelRef(m.ref)} value={encodeModelRef(m.ref)}>
-                {m.displayName} ({m.ref.provider})
-              </option>
-            ))}
+            <option value="">Cheapest enabled model</option>
+            {modelOptions}
           </select>
-        </label>
-
-        <label className="block space-y-1">
-          <span className="font-medium text-fg-2">Max Tool Steps per Turn (1–100)</span>
+        </GroupRow>
+        <GroupRow title="Max tool steps per turn" detail="Stops a reply after this many tool calls (1–100).">
           <input
             type="number"
+            aria-label="Max Tool Steps per Turn"
             min={1}
             max={100}
             value={maxSteps}
             onChange={(e) => setMaxSteps(Number(e.target.value))}
-            className="h-8 w-28 rounded-[8px] field px-2.5 text-[12.5px] text-fg"
+            className={cn(rowInputClass, "tabular w-[60px] text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
           />
-        </label>
+        </GroupRow>
+      </Group>
 
-        <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-          <div>
-            <div className="font-medium text-fg">Enable run_command (Seatbelt Sandbox)</div>
-            <div className="text-[11.5px] text-fg-3">
-              Allows skill scripts and workspace commands to run inside macOS sandbox-exec with approval.
-            </div>
-          </div>
-          <Switch
-            checked={runCommandEnabled}
-            aria-label="Enable run_command"
-            onCheckedChange={setRunCommandEnabled}
-          />
-        </div>
-
-        <div className="space-y-2 border-t border-line pt-3">
-          <div>
-            <div className="font-medium text-fg">Extra Sandbox Read Directories</div>
-            <div className="text-[11.5px] text-fg-3">
-              Home directory is unreadable by default. Add extra read-only paths if needed.
-            </div>
-          </div>
-
-          {allowedReadPaths.length > 0 && (
-            <div className="space-y-1">
-              {allowedReadPaths.map((dir) => (
-                <div
-                  key={dir}
-                  className="flex items-center justify-between gap-2 rounded-[8px] bg-main px-2.5 py-1.5 font-mono text-[11.5px]"
-                >
-                  <span className="truncate">{dir}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${dir}`}
-                    onClick={() => setAllowedReadPaths((prev) => prev.filter((p) => p !== dir))}
-                    className="cursor-default text-fg-3 hover:text-danger"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newPath}
-              onChange={(e) => setNewPath(e.target.value)}
-              placeholder="/opt/homebrew"
-              className="h-8 flex-1 rounded-[8px] field px-2.5 font-mono text-[12.5px]"
-            />
+      <Group
+        title="Command Sandbox"
+        footer="Commands run under macOS Seatbelt and ask before each run. Your home folder stays unreadable unless you add it here."
+      >
+        <GroupRow title="Allow run_command" detail="Lets skills and the model run scripts in the sandbox.">
+          <Switch checked={runCommandEnabled} aria-label="Enable run_command" onCheckedChange={setRunCommandEnabled} />
+        </GroupRow>
+        {allowedReadPaths.map((dir) => (
+          <GroupRow
+            key={dir}
+            icon={<FolderOpen className="h-4 w-4 shrink-0 text-fg-3" />}
+            title={<span className="font-mono text-[12px] font-normal">{dir}</span>}
+          >
             <Button
-              variant="secondary"
-              size="sm"
-              disabled={!newPath.trim()}
-              onClick={() => {
-                const trimmed = newPath.trim();
-                if (!allowedReadPaths.includes(trimmed)) {
-                  setAllowedReadPaths((prev) => [...prev, trimmed]);
-                }
-                setNewPath("");
-              }}
+              variant="ghost"
+              size="icon"
+              title="Remove"
+              aria-label={`Remove ${dir}`}
+              onClick={() => setAllowedReadPaths((prev) => prev.filter((p) => p !== dir))}
             >
-              <Plus className="h-3.5 w-3.5" />
-              Add
+              <Minus className="h-3.5 w-3.5" />
             </Button>
-          </div>
-        </div>
-      </div>
+          </GroupRow>
+        ))}
+        <form
+          className="flex items-center gap-2 px-3.5 py-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            addPath();
+          }}
+        >
+          <input
+            type="text"
+            aria-label="Extra read-only directory"
+            value={newPath}
+            onChange={(e) => setNewPath(e.target.value)}
+            placeholder="Add a read-only folder, e.g. /opt/homebrew"
+            className={cn(rowInputClass, "flex-1 font-mono placeholder:font-sans")}
+          />
+          <Button type="submit" variant="secondary" size="sm" disabled={!newPath.trim()}>
+            <Plus className="h-3.5 w-3.5" />
+            Add
+          </Button>
+        </form>
+      </Group>
 
       <div className="flex justify-end">
         <Button variant="primary" size="sm" disabled={saving} onClick={() => void handleSave()}>
-          <Save className="h-3.5 w-3.5" />
-          {saving ? "Saving…" : "Save General Settings"}
+          {saving ? "Saving…" : "Save Changes"}
         </Button>
       </div>
     </div>

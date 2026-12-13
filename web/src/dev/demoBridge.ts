@@ -329,7 +329,10 @@ export function createDemoBridge(): ChatbotBridge {
             server: { id: "filesystem", name: "filesystem", enabled: true, transport: { kind: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "~/code"] } },
             status: { serverId: "filesystem", state: "ready", toolCount: 11, updatedAt: ago(1) },
             toolCount: 11,
-            tools: [],
+            tools: ["read_file", "write_file", "list_directory", "search_files", "move_file"].map((name) => ({
+              name,
+              qualifiedName: `mcp__filesystem__${name}`,
+            })),
           },
           {
             server: { id: "linear", name: "Linear", enabled: true, transport: { kind: "http", url: "https://mcp.linear.app/mcp", auth: { kind: "oauth" } } },
