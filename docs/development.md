@@ -1,6 +1,6 @@
 # Development guide
 
-This guide covers day-to-day commands for building, testing, recording provider fixtures, running fixture smoke mode, and packaging macOS releases of AI Chatbot.
+This guide covers day-to-day commands for building, testing, recording provider fixtures, running fixture smoke mode, and packaging macOS releases of Murmur.
 
 ## Regenerate TypeScript bindings
 
@@ -176,8 +176,8 @@ mygo build -platform darwin/universal -sign "Developer ID Application: <Your Nam
 5. Verify the signature and Gatekeeper assessment before shipping:
 
 ```bash
-codesign --verify --deep --strict "build/darwin-universal/AI Chatbot.app"
-spctl --assess --type execute --verbose "build/darwin-universal/AI Chatbot.app"
+codesign --verify --deep --strict "build/darwin-universal/Murmur.app"
+spctl --assess --type execute --verbose "build/darwin-universal/Murmur.app"
 ```
 
 Do not enable Mac App Store App Sandbox entitlements on the bundle. `internal/sandbox` launches nested `sandbox-exec` subprocesses for `run_command`, which requires direct distribution outside the Mac App Store.

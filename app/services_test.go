@@ -140,15 +140,26 @@ func TestChatServiceSendAttachStop(t *testing.T) {
 		t.Fatalf("Send returned error on subscriber cancel: %v", err)
 	}
 
+	// Release the run only once Attach holds it: the first replayed chunk proves
+	// the subscription exists while the run still waits on gate. Closing gate
+	// earlier lets the run finish and unregister before Attach looks it up.
 	var replayed []json.RawMessage
+	attached := make(chan struct{})
+	var attachedOnce sync.Once
 	attachDone := make(chan error, 1)
 	go func() {
 		attachDone <- rt.Chat.attachTo(ctx, convID, 0, func(raw json.RawMessage) error {
+			attachedOnce.Do(func() { close(attached) })
 			replayed = append(replayed, raw)
 			return nil
 		})
 	}()
 
+	select {
+	case <-attached:
+	case err := <-attachDone:
+		t.Fatalf("Attach returned before replaying the live run: %v", err)
+	}
 	close(gate)
 	if err := <-attachDone; err != nil {
 		t.Fatalf("Attach returned error: %v", err)

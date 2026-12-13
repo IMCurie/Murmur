@@ -141,6 +141,9 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 		if err != nil {
 			return nil, fmt.Errorf("app: resolve user data dir: %w", err)
 		}
+		if err := migrateLegacyDataDir(dir); err != nil {
+			return nil, err
+		}
 		dataDir = dir
 	}
 	absDataDir, err := filepath.Abs(dataDir)
@@ -163,7 +166,7 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 		}
 	}
 
-	dbPath := filepath.Join(absDataDir, "chatbot.db")
+	dbPath := filepath.Join(absDataDir, dbFileName)
 	st, err := store.Open(ctx, dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("app: open store: %w", err)
@@ -258,7 +261,7 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 		Secrets:       sec,
 		Blobs:         storeBlobAdapter{store: st},
 		HTTPClient:    opts.HTTPClient,
-		ClientName:    "AI Chatbot",
+		ClientName:    AppName,
 		ClientVersion: version,
 	})
 	rt.mcp = mcpMgr

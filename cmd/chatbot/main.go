@@ -13,7 +13,7 @@ const appVersion = "0.1.0-dev"
 
 func main() {
 	a := mygo.App
-	a.SetName("AI Chatbot")
+	a.SetName(appservice.AppName)
 	a.SetVersion(appVersion)
 
 	if os.Getenv("MYGO_GENERATE") != "" {

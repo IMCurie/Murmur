@@ -1,5 +1,5 @@
 export default {
-  name: "AI Chatbot",
+  name: "Murmur",
   identifier: "dev.imcurie.aichatbot",
   version: "0.1.0",
   main: "./cmd/chatbot",

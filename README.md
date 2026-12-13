@@ -1,6 +1,10 @@
-# AI Chatbot
+# Murmur
 
-AI Chatbot is a macOS 13+ desktop AI chat client built with Go, MyGo (`v1.0.0-beta.12`), and React 19 in a single process. Go owns persistence, provider requests, tool execution, MCP connections, and secrets. React renders the desktop interface inside the macOS system WebView over generated TypeScript bindings and `mygo.Channel` streams.
+<img src="resources/icon.png" width="96" alt="Murmur app icon">
+
+Murmur is a macOS 13+ desktop AI chat client built with Go, MyGo (`v1.0.0-beta.12`), and React 19 in a single process. Go owns persistence, provider requests, tool execution, MCP connections, and secrets. React renders the desktop interface inside the macOS system WebView over generated TypeScript bindings and `mygo.Channel` streams.
+
+The app was first called AI Chatbot. The repository, Go module path, bundle identifier (`dev.imcurie.aichatbot`) and URL scheme (`aichatbot://`) keep that name, so Keychain items and OAuth callbacks carry over. On first launch Murmur moves `~/Library/Application Support/AI Chatbot` to `~/Library/Application Support/Murmur` (`app/datadir.go`).
 
 ## Core capabilities
 
