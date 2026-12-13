@@ -4,7 +4,7 @@ import { mermaid } from "@streamdown/mermaid";
 import { ExternalLink } from "lucide-react";
 import { useMemo, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { Streamdown, type Components } from "streamdown";
-import type { PartRendererProps, SourceURLItem, TextPartData } from "./types";
+import { safeHttpUrl, type PartRendererProps, type SourceURLItem, type TextPartData } from "./types";
 
 const CITATION_PREFIX = "https://citation.local/";
 
@@ -43,6 +43,7 @@ export function injectCitationLinks(markdown: string, sources: SourceURLItem[]):
 
 function CitationBadge({ index, source }: { index: number; source: SourceURLItem }) {
   const [hovered, setHovered] = useState(false);
+  const safeHref = safeHttpUrl(source.url);
 
   return (
     <span
@@ -50,15 +51,24 @@ function CitationBadge({ index, source }: { index: number; source: SourceURLItem
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <a
-        href={source.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-testid={`citation-badge-${index}`}
-        className="ml-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-[1px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--mygo-accent)_14%,transparent)] px-1 text-[10.5px] font-semibold text-[var(--mygo-accent)] no-underline transition-colors hover:bg-[color-mix(in_srgb,var(--mygo-accent)_24%,transparent)]"
-      >
-        {index}
-      </a>
+      {safeHref ? (
+        <a
+          href={safeHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid={`citation-badge-${index}`}
+          className="ml-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-[1px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--mygo-accent)_14%,transparent)] px-1 text-[10.5px] font-semibold text-[var(--mygo-accent)] no-underline transition-colors hover:bg-[color-mix(in_srgb,var(--mygo-accent)_24%,transparent)]"
+        >
+          {index}
+        </a>
+      ) : (
+        <span
+          data-testid={`citation-badge-${index}`}
+          className="ml-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-[1px] items-center justify-center rounded-full bg-black/8 px-1 text-[10.5px] font-semibold text-[var(--text-muted)] dark:bg-white/10"
+        >
+          {index}
+        </span>
+      )}
       {hovered && (
         <span
           role="tooltip"
@@ -66,7 +76,7 @@ function CitationBadge({ index, source }: { index: number; source: SourceURLItem
         >
           <span className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <ExternalLink className="h-3 w-3 shrink-0" />
-            <span className="truncate">{safeHostname(source.url)}</span>
+            <span className="truncate">{safeHostname(safeHref ?? source.url)}</span>
           </span>
           <span className="mt-0.5 block line-clamp-2 text-xs font-medium text-[var(--text-primary)]">
             {source.title || source.url}
@@ -94,9 +104,14 @@ export function TextPart({ part, ctx }: PartRendererProps<TextPartData>) {
             return <CitationBadge index={idx} source={source} />;
           }
         }
+        const safeHref = safeHttpUrl(href);
+        if (!safeHref) {
+          return <span className="text-[var(--text-secondary)]">{props.children}</span>;
+        }
         return (
           <a
             {...props}
+            href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[var(--mygo-accent)] underline decoration-[color-mix(in_srgb,var(--mygo-accent)_40%,transparent)] underline-offset-2 hover:decoration-current"

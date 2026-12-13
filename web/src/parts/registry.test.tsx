@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatbotBridge } from "../bridge/client";
+import { SourcesDrawer } from "../features/thread/SourcesDrawer";
 import { partRenderers, renderMessagePart, toolRenderers } from "./registry";
 import { injectCitationLinks } from "./TextPart";
-import type { PartRenderContext } from "./types";
+import { safeHttpUrl, type PartRenderContext } from "./types";
 
 function makeCtx(overrides: Partial<PartRenderContext> = {}): PartRenderContext {
   return {
@@ -44,6 +45,35 @@ describe("partRenderers and toolRenderers registries", () => {
     render(<>{renderMessagePart({ type: "text", text: "Answer with citation [1]." }, "p1", makeCtx())}</>);
     const badge = screen.getByTestId("citation-badge-1");
     expect(badge).toHaveAttribute("href", "https://example.com/docs");
+  });
+
+  it("blocks non-http(s) javascript: URLs in citation badges and SourcesDrawer", () => {
+    expect(safeHttpUrl("https://example.com/ok")).toBe("https://example.com/ok");
+    expect(safeHttpUrl("http://localhost:8080/a")).toBe("http://localhost:8080/a");
+    expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
+    expect(safeHttpUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+
+    const unsafeSources = [
+      { sourceId: "bad", url: "javascript:alert(1)", title: "Malicious" },
+    ];
+    render(
+      <>
+        {renderMessagePart(
+          { type: "text", text: "See unsafe source [1]." },
+          "unsafe-p",
+          makeCtx({ sources: unsafeSources }),
+        )}
+        <SourcesDrawer sources={unsafeSources} onClose={() => {}} />
+      </>,
+    );
+
+    const badge = screen.getByTestId("citation-badge-1");
+    expect(badge.tagName).toBe("SPAN");
+    expect(badge).not.toHaveAttribute("href");
+
+    const drawerItem = screen.getByTestId("source-item-1");
+    expect(drawerItem.tagName).toBe("DIV");
+    expect(drawerItem).not.toHaveAttribute("href");
   });
 
   it("renders ToolCard approval actions and calls onApproveTool", () => {

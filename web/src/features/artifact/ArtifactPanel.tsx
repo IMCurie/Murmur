@@ -126,7 +126,8 @@ export function ArtifactPanel() {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (iframeRef.current && event.source !== iframeRef.current.contentWindow) {
+      const iframeWin = iframeRef.current?.contentWindow;
+      if (!artifactOpen || mode !== "preview" || !iframeWin || event.source !== iframeWin) {
         return;
       }
 
@@ -145,7 +146,7 @@ export function ArtifactPanel() {
 
       if (data.jsonrpc === "2.0" && data.id !== undefined && data.method && activeMCPApp) {
         const reply = (payload: Record<string, unknown>) => {
-          iframeRef.current?.contentWindow?.postMessage({ jsonrpc: "2.0", id: data.id, ...payload }, "*");
+          iframeWin.postMessage({ jsonrpc: "2.0", id: data.id, ...payload }, "*");
         };
 
         if (data.method === "tools/call") {
@@ -167,7 +168,7 @@ export function ArtifactPanel() {
 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [activeMCPApp]);
+  }, [activeMCPApp, artifactOpen, mode]);
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {

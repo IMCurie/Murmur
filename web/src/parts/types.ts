@@ -91,6 +91,19 @@ export interface ToolRendererProps {
 export type PartRendererMap = Record<string, ComponentType<PartRendererProps<any>> | null>;
 export type ToolRendererMap = Record<string, ComponentType<ToolRendererProps>>;
 
+export function safeHttpUrl(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function extractSources(parts: readonly unknown[]): SourceURLItem[] {
   const seen = new Set<string>();
   const out: SourceURLItem[] = [];

@@ -292,13 +292,8 @@ export function compileReactArtifact(source: string): string {
 }
 
 function injectHeadPrelude(html: string, prelude: string): string {
-  if (/<head[^>]*>/i.test(html)) {
-    return html.replace(/<head[^>]*>/i, (match) => `${match}\n${prelude}`);
-  }
-  if (/<html[^>]*>/i.test(html)) {
-    return html.replace(/<html[^>]*>/i, (match) => `${match}\n<head>${prelude}</head>`);
-  }
-  return `<!doctype html><html><head>${prelude}</head><body>${html}</body></html>`;
+  const stripped = html.replace(/^\s*(?:<!doctype\b[^>]*>\s*)?/i, "");
+  return `<!doctype html>\n${prelude}\n${stripped}`;
 }
 
 export function buildArtifactSrcDoc(kind: ArtifactKind, content: string): string {
@@ -332,7 +327,7 @@ export function buildArtifactSrcDoc(kind: ArtifactKind, content: string): string
     return `<!doctype html><html><head>${prelude}${BASE_STYLES}</head><body><script>console.error(${JSON.stringify("JSX compile error: " + msg)});</script><pre style="color:#dc2626">${escapeHtml(msg)}</pre></body></html>`;
   }
 
-  const safeCompiled = compiled.replace(/<\/script>/gi, "<\\/script>");
+  const safeCompiled = compiled.replace(/<\/script/gi, "<\\/script");
   return `<!doctype html><html><head>${prelude}${BASE_STYLES}${OFFLINE_REACT_RUNTIME}</head><body><div id="root"></div><script>
 (function(){
   try {
