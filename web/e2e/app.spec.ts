@@ -498,7 +498,7 @@ async function installE2EBridge(
   );
 }
 
-test.describe("Desktop AI Chatbot E2E (WebKit)", () => {
+test.describe("Murmur desktop E2E (WebKit)", () => {
   test("1. streams reasoning, Markdown/math/code, inline citation, and auto-opens sandboxed Artifact panel with Code toggle and version switcher", async ({
     page,
   }) => {

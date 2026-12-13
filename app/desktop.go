@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	appDisplayName        = "AI Chatbot"
+	appDisplayName        = AppName
 	notificationConvPref  = "conv:"
 	oauthCallbackScheme   = "aichatbot"
 	oauthCallbackHost     = "oauth"
