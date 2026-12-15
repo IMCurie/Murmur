@@ -6,28 +6,24 @@ import { Menu, MenuPopup, menuItemClass } from "./Menu";
 /** Compact controls that sit at the trailing edge of a GroupRow. */
 export const rowSelectClass = "field h-7 max-w-[240px] rounded-[7px] pl-2.5 text-[12.5px] text-fg";
 export const rowInputClass = "field h-7 rounded-[7px] px-2.5 text-[12.5px] text-fg";
+/**
+ * For fields that hold machine-read text (paths, commands, URLs, ids, JSON): macOS WebKit
+ * autocorrects and spellchecks text inputs by default, turning `npx` into "nix" and underlining paths.
+ */
+export const codeInputProps = { autoCorrect: "off", autoCapitalize: "none", spellCheck: false } as const;
 /** Full-width inputs inside a GroupBody form. */
 export const formInputClass = "field h-8 w-full rounded-[8px] px-2.5 text-[12.5px] text-fg";
 export const formLabelClass = "block space-y-1 text-[12.5px] text-fg-3";
 export const dangerItemClass = cn(menuItemClass, "text-danger data-[highlighted]:bg-danger");
 
 /** macOS System Settings building blocks: a page header, and inset groups of hairline-separated rows. */
-export function SettingsHeader({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description?: ReactNode;
-  action?: ReactNode;
-}) {
+export function SettingsHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="mb-5 flex items-start justify-between gap-4">
-      <div>
-        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">{title}</h2>
-        {description && <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">{description}</p>}
+    <div className="mb-5">
+      <div className="flex items-start justify-between gap-4">
+        <h2 className="min-w-0 text-[20px] font-semibold tracking-[-0.022em] text-fg">{title}</h2>
+        {action && <div className="flex shrink-0 items-center gap-1.5 pt-0.5">{action}</div>}
       </div>
-      {action && <div className="flex shrink-0 items-center gap-1.5 pt-0.5">{action}</div>}
     </div>
   );
 }
@@ -35,13 +31,11 @@ export function SettingsHeader({
 export function Group({
   title,
   action,
-  footer,
   children,
   className,
 }: {
   title?: string;
   action?: ReactNode;
-  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -56,7 +50,6 @@ export function Group({
       <div className="overflow-hidden rounded-[10px] bg-raised shadow-raised [&>*+*]:shadow-[inset_0_0.5px_0_var(--border-strong)] dark:bg-white/[0.04]">
         {children}
       </div>
-      {footer && <p className="mt-1.5 px-1 text-[11.5px] leading-relaxed text-fg-3">{footer}</p>}
     </section>
   );
 }
@@ -66,23 +59,27 @@ export function GroupRow({
   title,
   tags,
   detail,
+  hint,
   children,
   className,
   ...rest
 }: {
   icon?: ReactNode;
   title: ReactNode;
+  /** Full text of the title and detail, shown on hover since both truncate. */
+  hint?: string;
   /** Badges after the title, which keep their width while the title truncates. */
   tags?: ReactNode;
   detail?: ReactNode;
   children?: ReactNode;
   className?: string;
   "data-testid"?: string;
+  "aria-hidden"?: boolean;
 }) {
   return (
     <div className={cn("flex min-h-[44px] items-center gap-3 px-3.5 py-2", className)} {...rest}>
       {icon}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1" title={hint}>
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-[13px] font-medium text-fg">{title}</span>
           {tags}
@@ -91,18 +88,6 @@ export function GroupRow({
       </div>
       {children && <div className="flex shrink-0 items-center gap-1">{children}</div>}
     </div>
-  );
-}
-
-/** A 26px rounded tile, like the app icons in System Settings. */
-export function IconTile({ color, children }: { color: string; children: ReactNode }) {
-  return (
-    <span
-      className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] text-[12px] font-semibold text-white shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_1px_rgba(0,0,0,0.08)] [&_svg]:h-[14px] [&_svg]:w-[14px]"
-      style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${color} 80%, white), ${color})` }}
-    >
-      {children}
-    </span>
   );
 }
 

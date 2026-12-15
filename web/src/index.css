@@ -175,6 +175,32 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* A native window never rubber-bands as a whole: only its scroll views bounce. macOS WebKit
+   bounces the root even when nothing overflows, so pin the root and keep each scroller's
+   own bounce from chaining out to it. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+.scroll-fade-y,
+[data-testid="virtuoso-scroller"] {
+  overscroll-behavior: contain;
+}
+
+/* Controls are not content: dragging across the window or triple-clicking must not select
+   button and tab labels, as it never does in AppKit. Message text stays selectable. */
+button,
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="menuitemradio"],
+[role="option"],
+[role="switch"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -291,17 +317,37 @@ svg.lucide[stroke-width="2"] {
 }
 
 .rise-in {
-  animation: rise-in 320ms var(--ease-out) both;
+  animation: rise-in 240ms var(--ease-out) both;
 }
 
+/* The sources panel is anchored to the right edge, so it comes in from there. */
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.drawer-in {
+  animation: drawer-in 220ms var(--ease-out) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion keeps the fade and drops the movement. */
 @media (prefers-reduced-motion: reduce) {
   .text-shimmer {
     animation: none;
     color: var(--text-secondary);
     background: none;
   }
-  .rise-in {
-    animation: none;
+  .rise-in,
+  .drawer-in {
+    animation-name: fade-in;
   }
 }
 
@@ -409,6 +455,10 @@ svg.lucide[stroke-width="2"] {
   padding: 0 !important;
   gap: 0 !important;
   margin-block: 1em;
+  /* Streamdown sets content-visibility: auto with a 200px placeholder height inline. Blocks that
+     start off-screen (above the fold, since threads open at the bottom) lay out at 200px, then
+     snap to their real height and move everything below. Render them at their real size. */
+  content-visibility: visible !important;
 }
 
 .prose-chat [data-streamdown="code-block-header"] {
@@ -430,6 +480,12 @@ svg.lucide[stroke-width="2"] {
 
 .prose-chat [data-streamdown="code-block"]:hover [data-streamdown="code-block-actions"] {
   opacity: 1;
+}
+
+/* Streamdown ships these with transition-all; only the color should move. */
+.prose-chat [data-streamdown="code-block-actions"] button {
+  transition-property: color;
+  transition-duration: 150ms;
 }
 
 .prose-chat [data-streamdown="code-block-body"] {

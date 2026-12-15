@@ -58,7 +58,7 @@ export function ActivityRow({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ type: "spring", bounce: 0, duration: 0.32 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.26 }}
             className="overflow-hidden"
           >
             <div className="ml-[7px] mt-1 mb-2 border-l border-line pl-[17px]">{children}</div>

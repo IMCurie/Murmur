@@ -47,8 +47,7 @@ export function FilePart({ part }: PartRendererProps<FilePartData>) {
       ) : (
         <FileText className="h-3.5 w-3.5 text-fg-2" />
       )}
-      <span className="max-w-[220px] truncate font-medium">{part.filename ?? part.url}</span>
-      <span className="text-[11.5px] text-fg-3">{part.mediaType}</span>
+      <span title={part.filename ?? part.url} className="max-w-[220px] truncate font-medium">{part.filename ?? part.url}</span>
     </div>
   );
 }

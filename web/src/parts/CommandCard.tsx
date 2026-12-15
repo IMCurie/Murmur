@@ -58,13 +58,8 @@ export function CommandCard({ part, ctx }: ToolRendererProps) {
     return (
       <div data-testid="command-card">
         <ApprovalCard
-          icon={<Terminal />}
+          icon={input.network ? <Globe /> : <Terminal />}
           title={input.network ? "Run this command with network access?" : "Run this command?"}
-          subtitle={
-            input.network
-              ? "It runs in the sandbox, but can reach the internet. You’ll be asked every time."
-              : "It runs in the sandbox and can only write to this chat’s workspace."
-          }
           approvalId={part.approval.id}
           onDecide={ctx.onApproveTool}
           allowSession={!input.network}
@@ -83,17 +78,11 @@ export function CommandCard({ part, ctx }: ToolRendererProps) {
         label={
           <span className={isRunning ? "text-shimmer" : undefined}>
             {isRunning ? "Running " : part.state === "output-denied" ? "Skipped " : isError ? "Failed " : "Ran "}
-            <code className="font-mono text-[12.5px] text-fg">{input.command || "command"}</code>
+            <code title={input.command} className="font-mono text-[12.5px] text-fg">{input.command || "command"}</code>
           </span>
         }
         trailing={
           <>
-            {input.network && (
-              <Badge tone="warning">
-                <Globe />
-                Network
-              </Badge>
-            )}
             {output.timedOut && <Badge tone="danger">Timed out</Badge>}
             {output.truncated && <Badge tone="neutral">Truncated</Badge>}
             {part.state === "output-available" && !isError && <Check className="h-3.5 w-3.5 shrink-0 text-success" />}
@@ -131,7 +120,7 @@ export function CommandCard({ part, ctx }: ToolRendererProps) {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-accent-soft text-[10px] font-bold text-accent">
                 {fileExt(file.path)}
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1" title={file.path}>
                 <span className="block truncate text-[13px] font-medium text-fg">{baseName(file.path)}</span>
                 <span className="block truncate text-[11.5px] text-fg-3">
                   {[dirName(file.path), typeof file.size === "number" ? formatBytes(file.size) : ""].filter(Boolean).join(" · ")}
@@ -176,5 +165,6 @@ function fileExt(p: string): string {
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }

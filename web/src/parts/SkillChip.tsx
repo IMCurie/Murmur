@@ -22,7 +22,7 @@ export function SkillChip({ part }: ToolRendererProps) {
       testId={`skill-chip-${name}`}
       icon={<Sparkles />}
       label={
-        <span className={running ? "text-shimmer" : undefined}>
+        <span title={path ? `${name}: ${path}` : name} className={running ? "text-shimmer" : undefined}>
           {path ? "Read from skill: " : "Used skill: "}
           <span className="font-medium text-fg">{name}</span>
           {path ? <span className="ml-1.5 font-mono text-[12px] text-fg-3">{path}</span> : null}

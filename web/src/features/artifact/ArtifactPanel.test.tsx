@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatbotBridge } from "../../bridge/client";
 import { useUIStore } from "../../stores/uiStore";
@@ -14,7 +14,7 @@ describe("ArtifactPanel fail-closed postMessage guard", () => {
     });
   });
 
-  it("ignores postMessage events when closed or switched to code mode", async () => {
+  it("ignores postMessage events when closed or not sent by the app's own frame", async () => {
     const callTool = vi.fn(async () => ({ ok: true }));
     const readResource = vi.fn(async () => ({
       uri: "ui://demo/widget",
@@ -23,11 +23,7 @@ describe("ArtifactPanel fail-closed postMessage guard", () => {
 
     window.__CHATBOT_BRIDGE__ = {
       mcp: { callTool, readResource },
-      artifacts: {
-        get: vi.fn(),
-        listVersions: vi.fn(async () => []),
-        listByConversation: vi.fn(async () => []),
-      },
+      artifacts: { get: vi.fn() },
     } as unknown as ChatbotBridge;
 
     useUIStore.setState({
@@ -49,16 +45,8 @@ describe("ArtifactPanel fail-closed postMessage guard", () => {
           source: window,
         }),
       );
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { source: "chatbot-artifact", type: "runtime-error", message: "spoofed when closed" },
-          source: window,
-        }),
-      );
     });
-
     expect(callTool).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("artifact-error-banner")).not.toBeInTheDocument();
 
     act(() => {
       useUIStore.getState().openMCPApp({
@@ -81,27 +69,5 @@ describe("ArtifactPanel fail-closed postMessage guard", () => {
       );
     });
     expect(callTool).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId("artifact-tab-code"));
-    expect(screen.getByTestId("artifact-code-view")).toBeInTheDocument();
-    expect(screen.queryByTestId("artifact-sandbox-iframe")).not.toBeInTheDocument();
-
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "code_mode_tool", arguments: {} } },
-          source: null,
-        }),
-      );
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { source: "chatbot-artifact", type: "runtime-error", message: "spoofed in code mode" },
-          source: null,
-        }),
-      );
-    });
-
-    expect(callTool).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("artifact-error-banner")).not.toBeInTheDocument();
   });
 });

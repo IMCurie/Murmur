@@ -9,13 +9,13 @@ import { ProvidersTab } from "./ProvidersTab";
 import { SearchTab } from "./SearchTab";
 import { SkillsTab } from "./SkillsTab";
 
-const TABS: Array<{ id: SettingsTab; label: string; icon: typeof KeyRound; tint: string }> = [
-  { id: "providers", label: "Providers", icon: KeyRound, tint: "#0a7cff" },
-  { id: "models", label: "Models", icon: Cpu, tint: "#8e5cf7" },
-  { id: "mcp", label: "MCP Servers", icon: Plug, tint: "#2fb35b" },
-  { id: "skills", label: "Skills", icon: Sparkles, tint: "#f2911b" },
-  { id: "search", label: "Web Search", icon: Globe, tint: "#14a3c7" },
-  { id: "general", label: "General", icon: Sliders, tint: "#8a8780" },
+const TABS: Array<{ id: SettingsTab; label: string; icon: typeof KeyRound }> = [
+  { id: "providers", label: "Providers", icon: KeyRound },
+  { id: "models", label: "Models", icon: Cpu },
+  { id: "mcp", label: "MCP Servers", icon: Plug },
+  { id: "skills", label: "Skills", icon: Sparkles },
+  { id: "search", label: "Web Search", icon: Globe },
+  { id: "general", label: "General", icon: Sliders },
 ];
 
 export interface SettingsViewProps {
@@ -48,16 +48,11 @@ export function SettingsView({ onBack }: SettingsViewProps) {
                 data-testid={`settings-tab-${tab.id}`}
                 onClick={() => setSettingsTab(tab.id)}
                 className={cn(
-                  "flex h-[32px] w-full cursor-default items-center gap-2.5 rounded-[7px] px-1.5 text-left text-[13px] transition-colors duration-100",
+                  "flex h-[30px] w-full cursor-default items-center gap-2.5 rounded-[7px] px-2.5 text-left text-[13px] transition-colors duration-100",
                   active ? "bg-accent text-white" : "text-fg hover:bg-hover",
                 )}
               >
-                <span
-                  className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[6px] text-white shadow-[inset_0_0_0_0.5px_rgba(0,0,0,0.1),0_1px_1px_rgba(0,0,0,0.08)]"
-                  style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${tab.tint} 82%, white), ${tab.tint})` }}
-                >
-                  <Icon className="h-[13px] w-[13px]" strokeWidth={2.2} />
-                </span>
+                <Icon className="h-[15px] w-[15px] shrink-0" />
                 <span className="truncate">{tab.label}</span>
               </button>
             );

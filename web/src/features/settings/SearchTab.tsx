@@ -10,7 +10,6 @@ import {
   dangerItemClass,
   Group,
   GroupRow,
-  IconTile,
   RowMenu,
   rowInputClass,
   rowSelectClass,
@@ -19,9 +18,9 @@ import {
 } from "../../ui/Settings";
 
 const SEARCH_BACKENDS = [
-  { id: "tavily", label: "Tavily", desc: "Search API built for agents", color: "#1f6feb" },
-  { id: "exa", label: "Exa", desc: "Neural and semantic web search", color: "#2f2f8f" },
-  { id: "brave", label: "Brave Search", desc: "Independent web index", color: "#f05a24" },
+  { id: "tavily", label: "Tavily" },
+  { id: "exa", label: "Exa" },
+  { id: "brave", label: "Brave Search" },
 ] as const;
 
 export function SearchTab() {
@@ -67,13 +66,10 @@ export function SearchTab() {
 
   return (
     <div data-testid="settings-panel-search">
-      <SettingsHeader
-        title="Web Search"
-        description="Models with built-in search use it automatically. Others, such as Ollama or DeepSeek, search through the fallback backend you pick here."
-      />
+      <SettingsHeader title="Web Search" />
 
       <Group>
-        <GroupRow title="Fallback backend" detail="Used only by models without native search.">
+        <GroupRow title="Fallback search">
           <select
             aria-label="Active Fallback Backend"
             value={backend}
@@ -90,17 +86,16 @@ export function SearchTab() {
         </GroupRow>
       </Group>
 
-      <Group title="API Keys" footer="Keys are stored in your macOS Keychain. Paste a new key to replace the saved one.">
+      <Group title="API Keys">
         {SEARCH_BACKENDS.map((b) => {
           const configured = Boolean(searchKeyConfigured[b.id]);
           return (
             <GroupRow
               key={b.id}
               data-testid={`search-backend-${b.id}`}
-              icon={<IconTile color={b.color}>{b.label.slice(0, 1)}</IconTile>}
               title={b.label}
               tags={backend === b.id && <Badge tone="accent">In use</Badge>}
-              detail={configured ? <StatusText tone="success">Key saved</StatusText> : b.desc}
+              detail={configured && <StatusText tone="success">Key saved</StatusText>}
             >
               <input
                 type="password"

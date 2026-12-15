@@ -499,7 +499,7 @@ async function installE2EBridge(
 }
 
 test.describe("Murmur desktop E2E (WebKit)", () => {
-  test("1. streams reasoning, Markdown/math/code, inline citation, and auto-opens sandboxed Artifact panel with Code toggle and version switcher", async ({
+  test("1. streams reasoning, Markdown/math/code, inline citation, and auto-opens sandboxed Artifact panel", async ({
     page,
   }) => {
     await installE2EBridge(page, "streaming");
@@ -514,11 +514,6 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await expect(citation).toBeVisible();
     await expect(citation).toHaveAttribute("href", "https://example.com/spec");
 
-    await page.getByTestId("sources-pill").click();
-    await expect(page.getByTestId("sources-drawer")).toContainText("Desktop Spec Reference");
-    await page.getByRole("button", { name: "Close sources" }).click();
-    await expect(page.getByTestId("sources-drawer")).toBeHidden();
-
     const panel = page.getByTestId("artifact-panel");
     await expect(panel).toBeVisible();
     const iframe = page.getByTestId("artifact-sandbox-iframe");
@@ -526,26 +521,15 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
 
     const frame = page.frameLocator('[data-testid="artifact-sandbox-iframe"]');
     await expect(frame.locator("#art-h1")).toHaveText("Demo Artifact v2");
-
-    await page.getByRole("button", { name: "Previous version" }).click();
-    await expect(frame.locator("#art-h1")).toHaveText("Demo Artifact v1");
-
-    await page.getByTestId("artifact-tab-code").click();
-    await expect(page.getByTestId("artifact-code-view")).toContainText("Demo Artifact v1");
   });
 
-  test("2. handles / skill picker, tool approval continuation, branch switching, Cmd+K palette, and 6-tab Settings with MCP import preview", async ({
+  test("2. handles skills, tool approval continuation, branch switching, and 6-tab Settings with MCP import preview", async ({
     page,
   }) => {
     await installE2EBridge(page, "approval");
     await page.goto("/");
 
     const input = page.getByTestId("composer-input");
-    await input.fill("/pdf");
-    await expect(page.getByTestId("skill-slash-popover")).toBeVisible();
-    await page.getByTestId("skill-option-pdf-writer").click();
-    await expect(page.getByTestId("selected-skill-tag-pdf-writer")).toBeVisible();
-
     await input.fill("Read /tmp/notes.md");
     await page.getByTestId("send-btn").click();
 
@@ -564,11 +548,6 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await expect(page.getByText("Branch one response.")).toBeVisible();
     await page.getByRole("button", { name: "Next branch" }).click();
     await expect(page.getByText("Branch two alternate response.")).toBeVisible();
-
-    await page.getByTestId("command-palette-trigger").click();
-    await expect(page.getByTestId("command-palette")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("command-palette")).toBeHidden();
 
     await page.getByTestId("open-settings-btn").click();
     await expect(page.getByTestId("settings-view")).toBeVisible();

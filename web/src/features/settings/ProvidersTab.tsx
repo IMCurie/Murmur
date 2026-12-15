@@ -5,17 +5,7 @@ import type { ProviderKind } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { Button } from "../../ui/Button";
 import { Menu, MenuSeparator, menuItemClass } from "../../ui/Menu";
-import { dangerItemClass, Group, GroupBody, GroupRow, IconTile, RowMenu, SettingsHeader } from "../../ui/Settings";
-
-const KIND_COLOR: Partial<Record<ProviderKind, string>> = {
-  anthropic: "#c96442",
-  openai: "#10a37f",
-  google: "#3b82f6",
-  deepseek: "#4d6bfe",
-  openrouter: "#6467f2",
-  ollama: "#3a3936",
-  "openai-compatible": "#8a8780",
-};
+import { codeInputProps, dangerItemClass, Group, GroupBody, GroupRow, RowMenu, SettingsHeader } from "../../ui/Settings";
 
 const PROVIDER_KINDS: Array<{ kind: ProviderKind; label: string; defaultBaseURL?: string; requiresKey: boolean }> = [
   { kind: "anthropic", label: "Anthropic", requiresKey: true },
@@ -108,10 +98,7 @@ export function ProvidersTab() {
 
   return (
     <div data-testid="settings-panel-providers">
-      <SettingsHeader
-        title="Providers"
-        description="Connect the model services you use. API keys live in your macOS Keychain and are never sent back to this window."
-      />
+      <SettingsHeader title="Providers" />
 
       {providers.length > 0 && (
         <Group title="Connected">
@@ -119,13 +106,16 @@ export function ProvidersTab() {
             <GroupRow
               key={p.id}
               data-testid={`provider-row-${p.id}`}
-              icon={<IconTile color={KIND_COLOR[p.kind] ?? "#8a8780"}>{p.name.slice(0, 1)}</IconTile>}
               title={p.name}
+              hint={[p.name, p.baseURL].filter(Boolean).join("\n")}
               detail={
-                <>
-                  {p.hasKey ? "API key in Keychain" : <span className="text-warning">No API key</span>}
-                  {p.baseURL ? ` · ${p.baseURL.replace(/^https?:\/\//, "")}` : ""}
-                </>
+                (!p.hasKey || p.baseURL) && (
+                  <>
+                    {!p.hasKey && <span className="text-warning">No API key</span>}
+                    {!p.hasKey && p.baseURL && " · "}
+                    {p.baseURL?.replace(/^https?:\/\//, "")}
+                  </>
+                )
               }
             >
               {validatingId === p.id && <span className="text-shimmer mr-1 text-[12px] font-medium">Checking…</span>}
@@ -197,6 +187,7 @@ export function ProvidersTab() {
               value={id}
               disabled={Boolean(editingId)}
               onChange={(e) => setId(e.target.value)}
+              {...codeInputProps}
               placeholder="e.g. anthropic"
               className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg disabled:opacity-60"
             />
@@ -214,11 +205,12 @@ export function ProvidersTab() {
           </label>
 
           <label className="space-y-1 text-[12.5px]">
-            <span className="text-fg-3">Base URL (optional)</span>
+            <span className="text-fg-3">Base URL</span>
             <input
               type="text"
               value={baseURL}
               onChange={(e) => setBaseURL(e.target.value)}
+              {...codeInputProps}
               placeholder="https://api.example.com/v1"
               className="h-8 w-full rounded-[8px] field px-2.5 text-[12.5px] text-fg"
             />
@@ -226,14 +218,12 @@ export function ProvidersTab() {
         </div>
 
         <label className="block space-y-1 text-[12.5px]">
-          <span className="text-fg-3">
-            API Key {editingId ? "(leave blank to keep existing key)" : ""}
-          </span>
+          <span className="text-fg-3">API Key</span>
           <input
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            placeholder="sk-…"
+            placeholder={editingId ? "••••••••" : "sk-…"}
             autoComplete="off"
             className="h-8 w-full rounded-[8px] field px-2.5 font-mono text-[12.5px] text-fg"
           />
