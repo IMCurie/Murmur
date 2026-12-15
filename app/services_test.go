@@ -931,7 +931,42 @@ func TestMCPServiceCallToolEnforcesApprovalPolicy(t *testing.T) {
 		t.Fatalf("expected 1 answered dialog on allow, got %+v", got)
 	}
 
+	// Server-level auto-approve skips the dialog without reconnecting.
+	if _, err := rt.MCP.Save(ctx, SaveMCPServerInput{
+		ID:          "helper",
+		Name:        "Helper",
+		Enabled:     true,
+		AutoApprove: true,
+		Transport: MCPTransportDTO{
+			Kind:    "stdio",
+			Command: exe,
+			Env:     map[string]string{"GO_WANT_APP_MCP_HELPER": "1"},
+		},
+	}); err != nil {
+		t.Fatalf("Save auto-approve: %v", err)
+	}
+	if items, _ := rt.MCP.List(ctx); len(items) != 1 || !items[0].Server.AutoApprove || items[0].Status.State != mcp.StateReady {
+		t.Fatalf("after auto-approve save: %+v", items)
+	}
+	apptest.Reset()
+	if _, err := rt.MCP.CallTool(ctx, "helper", "echo", json.RawMessage(`{"text":"server-auto"}`)); err != nil {
+		t.Fatalf("server auto-approve CallTool err = %v", err)
+	}
+	if got := apptest.Dialogs(); len(got) != 0 {
+		t.Fatalf("expected no dialog for an auto-approve server, got %+v", got)
+	}
+
+	// A per-tool "ask" policy still wins over the server default.
 	qualified := mcp.QualifyToolName("helper", "echo")
+	if err := rt.MCP.SetToolPolicy(ctx, qualified, "ask"); err != nil {
+		t.Fatalf("SetToolPolicy ask: %v", err)
+	}
+	apptest.Reset()
+	apptest.AnswerMessage(mygo.MessageResult{Button: 0})
+	if _, err := rt.MCP.CallTool(ctx, "helper", "echo", json.RawMessage(`{"text":"asked"}`)); !errors.Is(err, ErrToolCallDenied) {
+		t.Fatalf("per-tool ask over auto server: err = %v, want ErrToolCallDenied", err)
+	}
+
 	if err := rt.MCP.SetToolPolicy(ctx, qualified, "auto"); err != nil {
 		t.Fatalf("SetToolPolicy auto: %v", err)
 	}

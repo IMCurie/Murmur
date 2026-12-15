@@ -31,6 +31,7 @@ import {
   type MCPImportPreviewDTO,
   type MCPServerDTO,
   type MCPServerItem,
+  type ProbeResult,
   type MCPStatusEvent,
   type ModelInfo,
   type ModelsChangedEvent,
@@ -104,6 +105,7 @@ export interface ChatbotBridge {
     save(input: SaveMCPServerInput): Promise<MCPServerDTO>;
     setToolPolicy(tool: string, mode: string): Promise<void>;
     startOAuth(id: string): Promise<string>;
+    test(input: SaveMCPServerInput): Promise<ProbeResult>;
   };
   artifacts: {
     get(id: string, version: number): Promise<ArtifactDetail>;
@@ -265,6 +267,7 @@ const defaultBridge: ChatbotBridge = {
     save: (input) => MCPService.save(input),
     setToolPolicy: (tool, mode) => MCPService.setToolPolicy(tool, mode),
     startOAuth: (id) => MCPService.startOAuth(id),
+    test: (input) => MCPService.test(input),
   },
   artifacts: {
     get: (id, version) => ArtifactService.get(id, version),
@@ -363,6 +366,7 @@ export const api: ChatbotBridge = {
     save: (input) => getBridge().mcp.save(input),
     setToolPolicy: (tool, mode) => getBridge().mcp.setToolPolicy(tool, mode),
     startOAuth: (id) => getBridge().mcp.startOAuth(id),
+    test: (input) => getBridge().mcp.test(input),
   },
   artifacts: {
     get: (id, version) => getBridge().artifacts.get(id, version),

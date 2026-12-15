@@ -5,6 +5,7 @@ import type {
   MCPImportPreviewDTO,
   MCPServerItem,
   MCPStatusEvent,
+  ProbeResult,
   SaveMCPServerInput,
   ServerState,
   ToolPolicy,
@@ -18,6 +19,8 @@ interface MCPState {
   loaded: boolean;
   hydrate: () => Promise<void>;
   saveServer: (input: SaveMCPServerInput) => Promise<void>;
+  setServerEnabled: (id: string, enabled: boolean) => Promise<void>;
+  testServer: (input: SaveMCPServerInput) => Promise<ProbeResult>;
   deleteServer: (id: string) => Promise<void>;
   reconnectServer: (id: string) => Promise<void>;
   startOAuth: (id: string) => Promise<string>;
@@ -58,6 +61,23 @@ export const useMCPStore = create<MCPState>((set, get) => ({
     await api.mcp.save(input);
     await get().hydrate();
   },
+
+  setServerEnabled: async (id: string, enabled: boolean) => {
+    const item = get().servers.find((s) => s.server.id === id);
+    if (!item) return;
+    const { server } = item;
+    // Optimistic: the switch should move at once; the status event follows.
+    set((state) => ({
+      servers: state.servers.map((s) => (s.server.id === id ? { ...s, server: { ...s.server, enabled } } : s)),
+    }));
+    try {
+      await api.mcp.save({ id, name: server.name, enabled, autoApprove: server.autoApprove, transport: server.transport });
+    } finally {
+      await get().hydrate();
+    }
+  },
+
+  testServer: async (input: SaveMCPServerInput) => api.mcp.test(input),
 
   deleteServer: async (id: string) => {
     await api.mcp.delete(id);

@@ -136,6 +136,7 @@ export interface MCPServerDTO {
   id: string;
   name: string;
   enabled: boolean;
+  autoApprove: boolean;
   transport: MCPTransportDTO;
 }
 
@@ -153,11 +154,16 @@ export interface MCPStatusEvent {
   toolCount: number;
 }
 
+/**
+ * MCPTransportDTO is a server's connection: Kind "stdio" (Command, Args,
+ * Env, Cwd), "http" for Streamable HTTP, or "sse" for legacy HTTP+SSE (URL, Auth).
+ */
 export interface MCPTransportDTO {
   kind: string;
   command?: string;
   args?: string[];
   env?: Record<string, string>;
+  cwd?: string;
   url?: string;
   auth?: MCPHTTPAuthDTO;
 }
@@ -206,6 +212,15 @@ export interface ModelsChangedEvent {
   providerId: string;
 }
 
+/** ProbeResult is what a one-off connection to an unsaved config found. */
+export interface ProbeResult {
+  tools: ToolInfo[];
+  needsAuth: boolean;
+  error?: string;
+  /** Logs holds the server's stderr, which usually explains a stdio failure. */
+  logs?: string[];
+}
+
 export interface ProviderDTO {
   id: ProviderID;
   kind: ProviderKind;
@@ -245,6 +260,7 @@ export interface SaveMCPServerInput {
   id: string;
   name: string;
   enabled: boolean;
+  autoApprove?: boolean;
   transport: MCPTransportDTO;
 }
 
@@ -409,6 +425,11 @@ export const MCPService = {
   save: bind<[SaveMCPServerInput], MCPServerDTO>("MCPService.Save", (input: SaveMCPServerInput) => [input]),
   setToolPolicy: bind<[string, string], void>("MCPService.SetToolPolicy", (tool: string, mode: string) => [tool, mode]),
   startOAuth: bind<[string], string>("MCPService.StartOAuth", (id: string) => [id]),
+  /**
+   * Test connects to a server config once, without saving it, and reports
+   * the tools it offers or why it failed.
+   */
+  test: bind<[SaveMCPServerInput], ProbeResult>("MCPService.Test", (input: SaveMCPServerInput) => [input]),
 } as const;
 
 export const ArtifactService = {

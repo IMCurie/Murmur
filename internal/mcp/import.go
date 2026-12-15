@@ -33,6 +33,8 @@ type DetectedImport struct {
 
 type rawImportDocument struct {
 	MCPServers map[string]rawImportServer `json:"mcpServers"`
+	// Servers is VS Code's mcp.json spelling.
+	Servers map[string]rawImportServer `json:"servers"`
 }
 
 type rawImportServer struct {
@@ -43,12 +45,23 @@ type rawImportServer struct {
 	Headers map[string]string `json:"headers"`
 	Auth    string            `json:"auth"`
 	Type    string            `json:"type"`
+	Cwd     string            `json:"cwd"`
 }
 
 func ParseImportJSON(raw []byte) ([]ImportPreview, error) {
 	var doc rawImportDocument
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return nil, fmt.Errorf("%w: decode json: %v", ErrInvalidConfig, err)
+	}
+	if doc.MCPServers == nil {
+		doc.MCPServers = doc.Servers
+	}
+	if doc.MCPServers == nil {
+		// A bare {"name": {...}} map, as copied from a server's README.
+		var bare map[string]rawImportServer
+		if err := json.Unmarshal(raw, &bare); err == nil && len(bare) > 0 && looksLikeServers(bare) {
+			doc.MCPServers = bare
+		}
 	}
 	if doc.MCPServers == nil {
 		return nil, fmt.Errorf("%w: missing \"mcpServers\" object", ErrInvalidConfig)
@@ -70,6 +83,16 @@ func ParseImportJSON(raw []byte) ([]ImportPreview, error) {
 		previews = append(previews, preview)
 	}
 	return previews, nil
+}
+
+// looksLikeServers reports whether every entry names a command or a url.
+func looksLikeServers(m map[string]rawImportServer) bool {
+	for _, e := range m {
+		if strings.TrimSpace(e.Command) == "" && strings.TrimSpace(e.URL) == "" {
+			return false
+		}
+	}
+	return true
 }
 
 func buildImportPreview(name string, entry rawImportServer, usedIDs map[domain.ServerID]struct{}) (ImportPreview, error) {
@@ -94,9 +117,7 @@ func buildImportPreview(name string, entry rawImportServer, usedIDs map[domain.S
 		warnings = append(warnings, fmt.Sprintf("server id normalized from %q to %q", trimmedName, serverID))
 	}
 
-	if strings.EqualFold(strings.TrimSpace(entry.Type), "sse") {
-		warnings = append(warnings, "legacy sse transport specified; will connect using streamable http")
-	}
+	sse := strings.EqualFold(strings.TrimSpace(entry.Type), "sse")
 
 	if command != "" {
 		args := slices.Clone(entry.Args)
@@ -116,6 +137,7 @@ func buildImportPreview(name string, entry rawImportServer, usedIDs map[domain.S
 					Command: command,
 					Args:    args,
 					Env:     envCopy,
+					Cwd:     strings.TrimSpace(entry.Cwd),
 				},
 			},
 			Command:  command,
@@ -146,6 +168,7 @@ func buildImportPreview(name string, entry rawImportServer, usedIDs map[domain.S
 			Transport: &domain.HTTPTransport{
 				URL:  rawURL,
 				Auth: auth,
+				SSE:  sse,
 			},
 		},
 		URL:      rawURL,

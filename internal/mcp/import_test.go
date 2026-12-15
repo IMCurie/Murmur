@@ -151,3 +151,38 @@ func TestDetectImportFiles(t *testing.T) {
 		t.Fatalf("expected 0 detected files in empty home, got %+v", got)
 	}
 }
+
+func TestParseImportJSONAcceptedShapes(t *testing.T) {
+	cases := map[string]string{
+		"bare map":       `{"tavily": {"url": "https://mcp.tavily.com/mcp/", "type": "sse"}}`,
+		"vscode servers": `{"servers": {"tavily": {"url": "https://mcp.tavily.com/mcp/", "type": "sse"}}}`,
+		"claude desktop": `{"mcpServers": {"tavily": {"url": "https://mcp.tavily.com/mcp/", "type": "sse"}}}`,
+	}
+	for name, raw := range cases {
+		previews, err := ParseImportJSON([]byte(raw))
+		if err != nil || len(previews) != 1 {
+			t.Fatalf("%s: previews=%+v err=%v", name, previews, err)
+		}
+		ht, ok := previews[0].Server.Transport.(*domain.HTTPTransport)
+		if !ok || !ht.SSE {
+			t.Fatalf("%s: want sse transport, got %+v", name, previews[0].Server.Transport)
+		}
+		for _, w := range previews[0].Warnings {
+			if w != "" && slices.Contains([]string{"legacy sse transport specified; will connect using streamable http"}, w) {
+				t.Fatalf("%s: stale sse warning", name)
+			}
+		}
+	}
+
+	previews, err := ParseImportJSON([]byte(`{"srv": {"command": "node", "args": ["index.js"], "cwd": "~/srv"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := previews[0].Server.Transport.(*domain.StdioTransport); st.Cwd != "~/srv" {
+		t.Fatalf("cwd = %q", st.Cwd)
+	}
+
+	if _, err := ParseImportJSON([]byte(`{"theme": "dark"}`)); err == nil {
+		t.Fatal("expected an error for JSON that names no servers")
+	}
+}
