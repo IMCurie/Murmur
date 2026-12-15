@@ -37,7 +37,7 @@ func TestDesktopSingletonWindowsAndMenu(t *testing.T) {
 	}
 
 	menu := desktop.BuildMenu()
-	for _, id := range []string{"app.settings", "file.new-chat", "view.toggle-sidebar", "view.toggle-artifact"} {
+	for _, id := range []string{"app.settings", "file.new-chat", "file.new-temporary-chat", "file.export-chat", "view.command-palette", "view.toggle-sidebar", "view.toggle-artifact"} {
 		if menu.ItemByID(id) == nil {
 			t.Fatalf("expected menu item %q to exist", id)
 		}

@@ -67,6 +67,15 @@ export interface Conversation {
   title: string;
   activeLeafId: MessageID | null;
   systemPrompt?: string;
+  /** Model is the model the conversation last ran with. */
+  model?: ModelRef;
+  /** PinnedAt is set while the conversation is pinned to the top of the sidebar. */
+  pinnedAt?: string;
+  /**
+   * Temporary conversations stay out of the history and search, get no
+   * generated title, and are deleted when the app starts.
+   */
+  temporary?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -281,6 +290,8 @@ export interface RunOptions {
   reasoningEffort?: string;
   temperature?: number;
   maxTokens?: number;
+  /** DisabledMCPServers hides these servers' tools from this run. */
+  disabledMCPServers?: string[];
 }
 
 export interface RunStateEvent {
@@ -323,6 +334,8 @@ export interface SendRequest {
   model: ModelRef;
   skills?: string[];
   options?: RunOptions;
+  /** Temporary starts a conversation that stays out of history. */
+  temporary?: boolean;
 }
 
 export type ServerID = string;
@@ -441,10 +454,22 @@ export const ChatService = {
 
 export const ConversationService = {
   delete: bind<[string], void>("ConversationService.Delete", (id: string) => [id]),
+  /**
+   * ExportMarkdown asks where to save the conversation's current branch as
+   * Markdown and writes it there. It returns the saved path, or "" if the
+   * person canceled.
+   */
+  exportMarkdown: bind<[string], string>("ConversationService.ExportMarkdown", (id: string) => [id]),
   get: bind<[string], ConversationDetail>("ConversationService.Get", (id: string) => [id]),
   list: bind<[string, number], ConversationListPage>("ConversationService.List", (cursor: string, limit: number) => [cursor, limit]),
+  /**
+   * ListPinned returns pinned conversations, most recently pinned first. List
+   * leaves them out, so paging the history never shows a pinned chat twice.
+   */
+  listPinned: bind<[], Conversation[]>("ConversationService.ListPinned", () => []),
   rename: bind<[string, string], void>("ConversationService.Rename", (id: string, title: string) => [id, title]),
   search: bind<[string], SearchResult[]>("ConversationService.Search", (query: string) => [query]),
+  setPinned: bind<[string, boolean], void>("ConversationService.SetPinned", (id: string, pinned: boolean) => [id, pinned]),
   switchBranch: bind<[string, string], ConversationDetail>("ConversationService.SwitchBranch", (id: string, leafID: string) => [id, leafID]),
   updateSystemPrompt: bind<[string, string], void>("ConversationService.UpdateSystemPrompt", (id: string, prompt: string) => [id, prompt]),
 } as const;

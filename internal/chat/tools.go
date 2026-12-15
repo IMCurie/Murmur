@@ -136,7 +136,14 @@ func (m *RunManager) buildToolbox(
 	}
 
 	if m.mcp != nil {
+		disabled := make(map[domain.ServerID]bool, len(opts.DisabledMCPServers))
+		for _, id := range opts.DisabledMCPServers {
+			disabled[domain.ServerID(id)] = true
+		}
 		for _, ti := range m.mcp.ToolsSnapshot() {
+			if disabled[ti.ServerID] {
+				continue
+			}
 			_ = reg.Register(&mcpTool{
 				manager: m.mcp,
 				info:    ti,

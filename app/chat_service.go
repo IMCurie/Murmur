@@ -32,6 +32,8 @@ type SendRequest struct {
 	Model          domain.ModelRef      `json:"model"`
 	Skills         []string             `json:"skills,omitempty"`
 	Options        chat.RunOptions      `json:"options,omitempty"`
+	// Temporary starts a conversation that stays out of history.
+	Temporary bool `json:"temporary,omitempty"`
 }
 
 type ChatService struct {
@@ -150,6 +152,7 @@ func toStartRequest(req SendRequest) (chat.StartRequest, error) {
 		Approvals:      req.Approvals,
 		Model:          req.Model,
 		Options:        req.Options,
+		Temporary:      req.Temporary,
 	}
 
 	if req.ParentID != nil && strings.TrimSpace(*req.ParentID) != "" {

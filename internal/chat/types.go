@@ -48,6 +48,8 @@ type RunOptions struct {
 	ReasoningEffort string   `json:"reasoningEffort,omitempty"`
 	Temperature     *float64 `json:"temperature,omitempty"`
 	MaxTokens       int      `json:"maxTokens,omitempty"`
+	// DisabledMCPServers hides these servers' tools from this run.
+	DisabledMCPServers []string `json:"disabledMCPServers,omitempty"`
 }
 
 type StartRequest struct {
@@ -60,6 +62,8 @@ type StartRequest struct {
 	Model          domain.ModelRef       `json:"model"`
 	Skills         []domain.SkillName    `json:"skills,omitempty"`
 	Options        RunOptions            `json:"options,omitempty"`
+	// Temporary marks a new conversation as temporary; ignored once it exists.
+	Temporary bool `json:"temporary,omitempty"`
 }
 
 var (

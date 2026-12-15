@@ -422,7 +422,7 @@ func (m *RunManager) prepareSubmit(ctx context.Context, req StartRequest) (domai
 		}
 	}
 
-	if _, err := m.store.CreateConversation(ctx, domain.Conversation{ID: req.ConversationID}); err != nil {
+	if _, err := m.store.CreateConversation(ctx, domain.Conversation{ID: req.ConversationID, Temporary: req.Temporary}); err != nil {
 		return domain.Conversation{}, domain.Message{}, nil, fmt.Errorf("chat: create conversation: %w", err)
 	}
 	if err := m.store.UpdateConversationModel(ctx, req.ConversationID, &req.Model); err != nil {

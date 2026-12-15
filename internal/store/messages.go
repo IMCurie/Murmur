@@ -338,16 +338,16 @@ func (s *Store) SwitchBranch(ctx context.Context, convID domain.ConversationID, 
 
 func scanMessage(r rowScanner) (domain.Message, error) {
 	var (
-		id         string
-		convID     string
-		parentID   sql.NullString
-		role       string
-		partsRaw   string
-		modelRaw   sql.NullString
-		usageRaw   sql.NullString
-		status     string
-		errorText  string
-		createdAt  int64
+		id        string
+		convID    string
+		parentID  sql.NullString
+		role      string
+		partsRaw  string
+		modelRaw  sql.NullString
+		usageRaw  sql.NullString
+		status    string
+		errorText string
+		createdAt int64
 	)
 	if err := r.Scan(&id, &convID, &parentID, &role, &partsRaw, &modelRaw, &usageRaw, &status, &errorText, &createdAt); err != nil {
 		return domain.Message{}, err

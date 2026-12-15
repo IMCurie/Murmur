@@ -977,3 +977,82 @@ func TestConcurrentReadsAndWrites(t *testing.T) {
 		t.Fatalf("concurrent store op failed: %v", err)
 	}
 }
+
+func TestPinnedAndTemporaryConversations(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTestStore(t)
+
+	a, b, temp := domain.NewConversationID(), domain.NewConversationID(), domain.NewConversationID()
+	for _, c := range []domain.Conversation{{ID: a, Title: "A"}, {ID: b, Title: "B"}, {ID: temp, Title: "T", Temporary: true}} {
+		if _, err := s.CreateConversation(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.InsertMessage(ctx, domain.Message{
+			ID: domain.NewMessageID(), ConversationID: c.ID, Role: domain.RoleUser,
+			Parts: []domain.Part{domain.TextPart{Text: "zebra crossing " + c.Title}}, Status: domain.StatusComplete,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	model := &domain.ModelRef{Provider: "anthropic", Model: "claude-sonnet-4-6"}
+	if err := s.UpdateConversationModel(ctx, a, model); err != nil {
+		t.Fatal(err)
+	}
+
+	ids := func(cs []domain.Conversation) []domain.ConversationID {
+		out := make([]domain.ConversationID, len(cs))
+		for i, c := range cs {
+			out[i] = c.ID
+		}
+		return out
+	}
+
+	list, _, err := s.ListConversations(ctx, "", 10)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("history should hide temporary chats: %v %v", ids(list), err)
+	}
+	if hits, _ := s.SearchConversations(ctx, "zebra"); len(hits) != 2 {
+		t.Fatalf("search should hide temporary chats: %+v", hits)
+	}
+	got, err := s.GetConversation(ctx, a)
+	if err != nil || got.Model == nil || *got.Model != *model || got.PinnedAt != nil {
+		t.Fatalf("conversation a = %+v, %v", got, err)
+	}
+
+	before := got.UpdatedAt
+	if err := s.SetConversationPinned(ctx, a, true); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if err := s.SetConversationPinned(ctx, b, true); err != nil {
+		t.Fatal(err)
+	}
+	pinned, err := s.ListPinnedConversations(ctx)
+	if err != nil || len(pinned) != 2 || pinned[0].ID != b || pinned[1].ID != a || pinned[0].PinnedAt == nil {
+		t.Fatalf("pinned = %v, %v", ids(pinned), err)
+	}
+	if list, _, _ := s.ListConversations(ctx, "", 10); len(list) != 0 {
+		t.Fatalf("pinned chats should leave the history: %v", ids(list))
+	}
+	if err := s.SetConversationPinned(ctx, a, false); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GetConversation(ctx, a)
+	if got.PinnedAt != nil || !got.UpdatedAt.Equal(before) {
+		t.Fatalf("unpin should clear pinned_at and keep updated_at: %+v", got)
+	}
+	if err := s.SetConversationPinned(ctx, domain.NewConversationID(), true); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("pin missing err = %v", err)
+	}
+
+	removed, err := s.DeleteTemporaryConversations(ctx)
+	if err != nil || len(removed) != 1 || removed[0] != temp {
+		t.Fatalf("DeleteTemporaryConversations = %v, %v", removed, err)
+	}
+	if _, err := s.GetConversation(ctx, temp); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("temporary chat should be gone: %v", err)
+	}
+	if again, err := s.DeleteTemporaryConversations(ctx); err != nil || len(again) != 0 {
+		t.Fatalf("second purge = %v, %v", again, err)
+	}
+}
