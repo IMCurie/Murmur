@@ -54,17 +54,19 @@ type RuntimeOptions struct {
 	PickFiles         func(parent *mygo.Window) ([]string, error)
 	PickFolder        func(parent *mygo.Window) (string, error)
 	PickSkillSource   func(parent *mygo.Window) (string, error)
-	ConfirmToolCall   func(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error)
-	WatchFiles        func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error)
-	OnOpenSettings    func()
-	OnRunState        func(convID domain.ConversationID, state domain.RunState)
-	EmitConversation  func(ConversationChangedEvent)
-	EmitRunState      func(RunStateEvent)
-	EmitMCPStatus     func(MCPStatusEvent)
-	EmitModels        func(ModelsChangedEvent)
-	EmitSkills        func(SkillsChangedEvent)
-	EmitUpdate        func(UpdateAvailableEvent)
-	EmitUIAction      func(UIActionEvent)
+	// SaveFile asks where to save a file; "" means canceled.
+	SaveFile         func(parent *mygo.Window, defaultName string) (string, error)
+	ConfirmToolCall  func(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error)
+	WatchFiles       func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error)
+	OnOpenSettings   func()
+	OnRunState       func(convID domain.ConversationID, state domain.RunState)
+	EmitConversation func(ConversationChangedEvent)
+	EmitRunState     func(RunStateEvent)
+	EmitMCPStatus    func(MCPStatusEvent)
+	EmitModels       func(ModelsChangedEvent)
+	EmitSkills       func(SkillsChangedEvent)
+	EmitUpdate       func(UpdateAvailableEvent)
+	EmitUIAction     func(UIActionEvent)
 }
 
 type Runtime struct {
@@ -93,6 +95,7 @@ type Runtime struct {
 	pickFiles        func(parent *mygo.Window) ([]string, error)
 	pickFolder       func(parent *mygo.Window) (string, error)
 	pickSkillSource  func(parent *mygo.Window) (string, error)
+	saveFile         func(parent *mygo.Window, defaultName string) (string, error)
 	confirmToolCall  func(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error)
 	watchFiles       func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error)
 
@@ -252,6 +255,7 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 		pickFiles:        opts.PickFiles,
 		pickFolder:       opts.PickFolder,
 		pickSkillSource:  opts.PickSkillSource,
+		saveFile:         opts.SaveFile,
 		confirmToolCall:  opts.ConfirmToolCall,
 		watchFiles:       opts.WatchFiles,
 		onOpenSettings:   opts.OnOpenSettings,
@@ -321,6 +325,13 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 	}
 	rt.runs = runMgr
 	rt.initServices()
+
+	// Temporary chats last until the app quits; clear any a crash left behind.
+	if ids, err := st.DeleteTemporaryConversations(ctx); err == nil {
+		for _, id := range ids {
+			_ = runMgr.DeleteWorkspace(id)
+		}
+	}
 
 	return rt, nil
 }
@@ -401,6 +412,17 @@ func (r *Runtime) applyDefaultPlatformFuncs() {
 				return "", err
 			}
 			return paths[0], nil
+		}
+	}
+	if r.saveFile == nil {
+		r.saveFile = func(parent *mygo.Window, defaultName string) (string, error) {
+			return mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent:            parent,
+				Title:             "Export Chat",
+				DefaultPath:       defaultName,
+				CreateDirectories: true,
+				Filters:           []mygo.FileFilter{{Name: "Markdown", Extensions: []string{"md"}}},
+			})
 		}
 	}
 	if r.confirmToolCall == nil {

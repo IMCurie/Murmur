@@ -1631,6 +1631,51 @@ func TestMCPToolWrappingApprovalAndTruncation(t *testing.T) {
 	if err != nil || msg2.Status != domain.StatusComplete {
 		t.Fatalf("expected StatusComplete after MCP continuation, got status=%q err=%v (%s)", msg2.Status, err, msg2.ErrorText)
 	}
+
+	// A chat that switched the server off doesn't offer its tools; a temporary
+	// chat gets no generated title.
+	checker := newScriptedAdapter(func(_ context.Context, req provider.StepRequest, emit func(stream.Chunk) error) (provider.StepResult, error) {
+		for _, spec := range req.Tools {
+			if spec.Name == qualifiedName {
+				return provider.StepResult{}, fmt.Errorf("disabled server's tool %q was offered", qualifiedName)
+			}
+		}
+		_ = emitText(emit, "t", "no tools")
+		return provider.StepResult{Finish: provider.FinishStop}, nil
+	})
+	mgr2 := env.newManager(chat.Config{
+		MCP:            mcpMgr,
+		AdapterFactory: func(domain.ProviderConfig, string) (provider.Adapter, error) { return checker, nil },
+	})
+	tempID := domain.NewConversationID()
+	r3, err := mgr2.Start(ctx, chat.StartRequest{
+		ConversationID: tempID,
+		Trigger:        chat.TriggerSubmit,
+		UserMessage:    &chat.UserInput{ID: domain.NewMessageID(), Text: "No MCP please"},
+		Model:          env.model,
+		Options:        chat.RunOptions{DisabledMCPServers: []string{string(serverID)}},
+		Temporary:      true,
+		SystemPrompt:   "Answer in haiku.",
+	})
+	if err != nil {
+		t.Fatalf("start r3: %v", err)
+	}
+	<-r3.Done()
+	msg3, err := env.store.GetMessage(ctx, r3.MessageID())
+	if err != nil || msg3.Status != domain.StatusComplete {
+		t.Fatalf("disabled-server run: status=%q err=%v (%s)", msg3.Status, err, msg3.ErrorText)
+	}
+	mgr2.StopAll()
+	if sys := checker.Requests()[0].System; !strings.Contains(sys, "Answer in haiku.") {
+		t.Fatalf("first message should run with the new chat's instructions, system = %q", sys)
+	}
+	if n := len(checker.Requests()); n != 1 {
+		t.Fatalf("temporary chat made %d model requests, want 1 (no title)", n)
+	}
+	conv, err := env.store.GetConversation(ctx, tempID)
+	if err != nil || !conv.Temporary || conv.Title != "" || conv.SystemPrompt != "Answer in haiku." {
+		t.Fatalf("temporary conversation = %+v, %v", conv, err)
+	}
 }
 
 func TestStopAllDuringCompletionDrainsTitleAndConcurrentCalls(t *testing.T) {

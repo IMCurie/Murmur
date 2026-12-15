@@ -66,7 +66,7 @@ func (m *RunManager) generateTitle(
 		return
 	}
 	conv, err := m.store.GetConversation(ctx, convID)
-	if err != nil || !isDefaultTitle(conv.Title) {
+	if err != nil || conv.Temporary || !isDefaultTitle(conv.Title) {
 		return
 	}
 	titleModel := m.pickTitleModel(ctx, currentModel)

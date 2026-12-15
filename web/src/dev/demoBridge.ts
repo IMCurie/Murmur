@@ -6,24 +6,34 @@ const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 
 const SONNET = { provider: "anthropic", model: "claude-sonnet-5-5" };
 
+const GPT = { provider: "openai", model: "gpt-6" };
+const DEEPSEEK = { provider: "openrouter", model: "deepseek/deepseek-v4" };
+const QWEN = { provider: "openrouter", model: "qwen/qwen3.5-coder" };
+
 const conversations = [
-  { id: "c-sync", title: "Designing an offline-first sync engine", minutes: 4 },
-  { id: "c-approval", title: "Read my project notes", minutes: 38 },
-  { id: "c-empty", title: "Quarterly report as a .docx", minutes: 95 },
-  { id: "c-4", title: "Why is my SwiftUI list stuttering?", minutes: 60 * 26 },
-  { id: "c-5", title: "Kyoto itinerary, 4 days in November", minutes: 60 * 30 },
-  { id: "c-6", title: "Explain CRDTs like I'm a backend dev", minutes: 60 * 24 * 3 },
-  { id: "c-7", title: "Postgres partial index vs. generated column", minutes: 60 * 24 * 4 },
-  { id: "c-8", title: "Draft a polite rejection email", minutes: 60 * 24 * 6 },
-  { id: "c-9", title: "Snake game with a neon look", minutes: 60 * 24 * 12 },
-  { id: "c-10", title: "Translate the onboarding copy to Japanese", minutes: 60 * 24 * 20 },
+  { id: "c-sync", title: "Designing an offline-first sync engine", minutes: 4, model: SONNET },
+  { id: "c-approval", title: "Read my project notes", minutes: 38, model: SONNET },
+  { id: "c-empty", title: "Quarterly report as a .docx", minutes: 95, model: GPT },
+  { id: "c-4", title: "Why is my SwiftUI list stuttering?", minutes: 60 * 26, model: GPT },
+  { id: "c-5", title: "Kyoto itinerary, 4 days in November", minutes: 60 * 30, model: SONNET },
+  { id: "c-6", title: "Explain CRDTs like I'm a backend dev", minutes: 60 * 24 * 3, model: DEEPSEEK },
+  { id: "c-7", title: "Postgres partial index vs. generated column", minutes: 60 * 24 * 4, model: SONNET },
+  { id: "c-8", title: "Draft a polite rejection email", minutes: 60 * 24 * 6, model: GPT },
+  { id: "c-9", title: "Snake game with a neon look", minutes: 60 * 24 * 12, model: QWEN },
+  { id: "c-10", title: "Translate the onboarding copy to Japanese", minutes: 60 * 24 * 20, model: SONNET },
+  { id: "c-11", title: "Reading list: distributed systems classics", minutes: 60 * 24 * 70, model: GPT },
+  { id: "c-12", title: "Tax questions for freelancers", minutes: 60 * 24 * 400, model: SONNET },
 ].map((c): Conversation => ({
   id: c.id,
   title: c.title,
   activeLeafId: null,
+  model: c.model,
   createdAt: ago(c.minutes),
   updatedAt: ago(c.minutes),
 }));
+
+/** Pinned in demo mode; one starts pinned so the group shows. */
+const pinnedIds = new Set<string>(["c-5"]);
 
 function conv(id: string, activeLeafId: string | null = null): Conversation {
   const c = conversations.find((x) => x.id === id);
@@ -357,7 +367,16 @@ export function createDemoBridge(): ChatbotBridge {
       send: (req, out) => streamReply(req, out),
     },
     conversations: {
-      list: async () => ({ items: conversations, nextCursor: "" }),
+      list: async () => ({ items: conversations.filter((c) => !pinnedIds.has(c.id)), nextCursor: "" }),
+      listPinned: async () => conversations.filter((c) => pinnedIds.has(c.id)).map((c) => ({ ...c, pinnedAt: c.updatedAt })),
+      setPinned: async (id, pinned) => {
+        if (pinned) pinnedIds.add(id);
+        else pinnedIds.delete(id);
+      },
+      exportMarkdown: async (id) => {
+        await sleep(200);
+        return `~/Downloads/${conversations.find((c) => c.id === id)?.title ?? "Chat"}.md`;
+      },
       get: async (id) => {
         if (id === "c-sync") return syncDetail();
         if (id === "c-approval") return approvalDetail();

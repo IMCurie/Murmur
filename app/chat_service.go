@@ -32,6 +32,10 @@ type SendRequest struct {
 	Model          domain.ModelRef      `json:"model"`
 	Skills         []string             `json:"skills,omitempty"`
 	Options        chat.RunOptions      `json:"options,omitempty"`
+	// Temporary and SystemPrompt set up a new conversation; both are
+	// ignored once it exists.
+	Temporary    bool   `json:"temporary,omitempty"`
+	SystemPrompt string `json:"systemPrompt,omitempty"`
 }
 
 type ChatService struct {
@@ -150,6 +154,8 @@ func toStartRequest(req SendRequest) (chat.StartRequest, error) {
 		Approvals:      req.Approvals,
 		Model:          req.Model,
 		Options:        req.Options,
+		Temporary:      req.Temporary,
+		SystemPrompt:   req.SystemPrompt,
 	}
 
 	if req.ParentID != nil && strings.TrimSpace(*req.ParentID) != "" {

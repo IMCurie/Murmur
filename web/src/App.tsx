@@ -3,9 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { api, syncMyGoThemePreferences } from "./bridge/client";
 import { ArtifactPanel } from "./features/artifact/ArtifactPanel";
+import { CommandPalette } from "./features/command/CommandPalette";
 import { ModelPicker } from "./features/model/ModelPicker";
 import { SettingsView } from "./features/settings/SettingsView";
+import { DeleteChatDialog, exportChat } from "./features/sidebar/chatActions";
 import { Sidebar } from "./features/sidebar/Sidebar";
+import { ChatHeaderActions } from "./features/thread/ChatHeaderActions";
 import { ThreadView } from "./features/thread/ThreadView";
 import { useMCPStore } from "./stores/mcpStore";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -13,6 +16,16 @@ import { useSidebarStore } from "./stores/sidebarStore";
 import { useSkillsStore } from "./stores/skillsStore";
 import { useUIStore, type SettingsTab } from "./stores/uiStore";
 import { Button } from "./ui/Button";
+
+/** ⌘⇧E: export the open chat, if it has been saved. */
+function exportActiveChat() {
+  const { activeConversationId, isDraftConversation } = useSidebarStore.getState();
+  if (isDraftConversation) {
+    toast.info("Send a message first; there's nothing to export yet.");
+    return;
+  }
+  void exportChat(activeConversationId);
+}
 
 function isSettingsPathname(pathname: string): boolean {
   return pathname === "/settings" || pathname.startsWith("/settings/");
@@ -27,6 +40,7 @@ export function App() {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
   const toggleArtifact = useUIStore((s) => s.toggleArtifact);
   const setSettingsTab = useUIStore((s) => s.setSettingsTab);
+  const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
 
   const activeConversationId = useSidebarStore((s) => s.activeConversationId);
   const isDraftConversation = useSidebarStore((s) => s.isDraftConversation);
@@ -99,6 +113,9 @@ export function App() {
       }),
       api.events.uiAction((evt) => {
         if (evt.action === "new-chat") startNewChat();
+        else if (evt.action === "new-temporary-chat") startNewChat({ temporary: true });
+        else if (evt.action === "export-chat") exportActiveChat();
+        else if (evt.action === "command-palette") setCommandPaletteOpen(!useUIStore.getState().commandPaletteOpen);
         else if (evt.action === "toggle-sidebar") toggleSidebar();
         else if (evt.action === "toggle-artifact") toggleArtifact();
         else if (evt.action === "open-conversation" && evt.conversationId) {
@@ -127,6 +144,7 @@ export function App() {
     loadConversations,
     refreshModels,
     selectConversation,
+    setCommandPaletteOpen,
     startNewChat,
     toggleArtifact,
     toggleSidebar,
@@ -138,7 +156,13 @@ export function App() {
       const key = e.key.toLowerCase();
       if (key === "n") {
         e.preventDefault();
-        startNewChat();
+        startNewChat(e.shiftKey ? { temporary: true } : undefined);
+      } else if (key === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen(!useUIStore.getState().commandPaletteOpen);
+      } else if (key === "e" && e.shiftKey) {
+        e.preventDefault();
+        exportActiveChat();
       } else if (key === ",") {
         e.preventDefault();
         openSettings();
@@ -150,7 +174,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openSettings, startNewChat, toggleArtifact, toggleSidebar]);
+  }, [openSettings, setCommandPaletteOpen, startNewChat, toggleArtifact, toggleSidebar]);
 
   if (routeIsSettings) {
     return (
@@ -180,15 +204,18 @@ export function App() {
                 </Button>
               </>
             )}
-            <ModelPicker onOpenSettings={() => openSettings("providers")} />
+            <ModelPicker onManageModels={() => openSettings(useSettingsStore.getState().providers.length ? "models" : "providers")} />
           </div>
+          <ChatHeaderActions />
         </header>
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <ThreadView conversationId={activeConversationId} isDraft={isDraftConversation} />
+          <ThreadView conversationId={activeConversationId} isDraft={isDraftConversation} onOpenSettings={openSettings} />
         </div>
       </div>
       <ArtifactPanel />
+      <CommandPalette onOpenSettings={openSettings} />
+      <DeleteChatDialog />
       <AppToaster />
     </div>
   );

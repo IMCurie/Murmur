@@ -50,12 +50,13 @@ func (s *Store) CreateConversation(ctx context.Context, conv domain.Conversation
 	err := s.withWriteTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(
 			ctx,
-			`INSERT OR IGNORE INTO conversations (id, title, active_leaf_id, system_prompt, model_ref, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+			`INSERT OR IGNORE INTO conversations (id, title, active_leaf_id, system_prompt, model_ref, temporary, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`,
 			string(conv.ID),
 			conv.Title,
 			activeLeaf,
 			conv.SystemPrompt,
+			boolToInt(conv.Temporary),
 			toUnixNano(conv.CreatedAt),
 			toUnixNano(conv.UpdatedAt),
 		)
@@ -78,7 +79,7 @@ func (s *Store) GetConversation(ctx context.Context, id domain.ConversationID) (
 	}
 	row := s.db.QueryRowContext(
 		ctx,
-		`SELECT id, title, active_leaf_id, system_prompt, created_at, updated_at
+		`SELECT `+conversationColumns+`
 		 FROM conversations
 		 WHERE id = ?`,
 		string(id),
@@ -105,8 +106,9 @@ func (s *Store) ListConversations(ctx context.Context, cursor string, limit int)
 	if cursor == "" {
 		rows, err = s.db.QueryContext(
 			ctx,
-			`SELECT id, title, active_leaf_id, system_prompt, created_at, updated_at
+			`SELECT `+conversationColumns+`
 			 FROM conversations
+			 WHERE pinned_at IS NULL AND temporary = 0
 			 ORDER BY updated_at DESC, id DESC
 			 LIMIT ?`,
 			limit+1,
@@ -118,9 +120,10 @@ func (s *Store) ListConversations(ctx context.Context, cursor string, limit int)
 		}
 		rows, err = s.db.QueryContext(
 			ctx,
-			`SELECT id, title, active_leaf_id, system_prompt, created_at, updated_at
+			`SELECT `+conversationColumns+`
 			 FROM conversations
-			 WHERE updated_at < ? OR (updated_at = ? AND id < ?)
+			 WHERE pinned_at IS NULL AND temporary = 0
+			   AND (updated_at < ? OR (updated_at = ? AND id < ?))
 			 ORDER BY updated_at DESC, id DESC
 			 LIMIT ?`,
 			cursorTime,
@@ -328,7 +331,7 @@ func (s *Store) SearchConversations(ctx context.Context, query string) ([]Search
 		 FROM messages_fts
 		 JOIN messages m ON m.id = messages_fts.message_id
 		 JOIN conversations c ON c.id = m.conversation_id
-		 WHERE messages_fts MATCH ?
+		 WHERE messages_fts MATCH ? AND c.temporary = 0
 		 ORDER BY bm25(messages_fts), c.updated_at DESC, m.id DESC`,
 		ftsQuery,
 	)
@@ -373,22 +376,29 @@ type rowScanner interface {
 	Scan(dest ...any) error
 }
 
+// conversationColumns is what scanConversation reads, in order.
+const conversationColumns = `id, title, active_leaf_id, system_prompt, model_ref, pinned_at, temporary, created_at, updated_at`
+
 func scanConversation(r rowScanner) (domain.Conversation, error) {
 	var (
 		id         string
 		title      string
 		activeLeaf sql.NullString
 		sysPrompt  string
+		modelRef   sql.NullString
+		pinnedAt   sql.NullInt64
+		temporary  int
 		createdAt  int64
 		updatedAt  int64
 	)
-	if err := r.Scan(&id, &title, &activeLeaf, &sysPrompt, &createdAt, &updatedAt); err != nil {
+	if err := r.Scan(&id, &title, &activeLeaf, &sysPrompt, &modelRef, &pinnedAt, &temporary, &createdAt, &updatedAt); err != nil {
 		return domain.Conversation{}, err
 	}
 	conv := domain.Conversation{
 		ID:           domain.ConversationID(id),
 		Title:        title,
 		SystemPrompt: sysPrompt,
+		Temporary:    temporary != 0,
 		CreatedAt:    fromUnixNano(createdAt),
 		UpdatedAt:    fromUnixNano(updatedAt),
 	}
@@ -396,7 +406,94 @@ func scanConversation(r rowScanner) (domain.Conversation, error) {
 		leaf := domain.MessageID(activeLeaf.String)
 		conv.ActiveLeafID = &leaf
 	}
+	if modelRef.Valid && modelRef.String != "" {
+		var ref domain.ModelRef
+		// A model_ref that no longer decodes only costs the sidebar its icon.
+		if json.Unmarshal([]byte(modelRef.String), &ref) == nil {
+			conv.Model = &ref
+		}
+	}
+	if pinnedAt.Valid {
+		t := fromUnixNano(pinnedAt.Int64)
+		conv.PinnedAt = &t
+	}
 	return conv, nil
+}
+
+// ListPinnedConversations returns pinned conversations, most recently pinned first.
+func (s *Store) ListPinnedConversations(ctx context.Context) ([]domain.Conversation, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+conversationColumns+`
+		 FROM conversations
+		 WHERE pinned_at IS NOT NULL AND temporary = 0
+		 ORDER BY pinned_at DESC, id DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("store: list pinned conversations: %w", err)
+	}
+	defer rows.Close()
+	items := []domain.Conversation{}
+	for rows.Next() {
+		conv, err := scanConversation(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan conversation: %w", err)
+		}
+		items = append(items, conv)
+	}
+	return items, rows.Err()
+}
+
+// SetConversationPinned pins or unpins a conversation without touching its
+// updated_at, so unpinning puts it back where it was in the history.
+func (s *Store) SetConversationPinned(ctx context.Context, id domain.ConversationID, pinned bool) error {
+	if err := id.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidInput, err)
+	}
+	var at sql.NullInt64
+	if pinned {
+		at = sql.NullInt64{Int64: toUnixNano(time.Now()), Valid: true}
+	}
+	return s.withWriteTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE conversations SET pinned_at = ? WHERE id = ?`, at, string(id))
+		if err != nil {
+			return fmt.Errorf("store: pin conversation: %w", err)
+		}
+		return requireRowsAffected(res)
+	})
+}
+
+// DeleteTemporaryConversations removes every temporary conversation and
+// returns their IDs so callers can clean up what lives outside the database.
+func (s *Store) DeleteTemporaryConversations(ctx context.Context) ([]domain.ConversationID, error) {
+	var ids []domain.ConversationID
+	err := s.withWriteTx(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT id FROM conversations WHERE temporary = 1`)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			ids = append(ids, domain.ConversationID(id))
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM messages_fts WHERE message_id IN (
+			   SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.temporary = 1)`); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM conversations WHERE temporary = 1`)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("store: delete temporary conversations: %w", err)
+	}
+	return ids, nil
 }
 
 func requireRowsAffected(res sql.Result) error {

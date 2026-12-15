@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/IMCurie/ai-chatbot/internal/domain"
 	"github.com/IMCurie/ai-chatbot/internal/store"
+	"github.com/egoist/mygo"
 )
 
 type ConversationListPage struct {
@@ -198,6 +200,82 @@ func (s *ConversationService) Delete(ctx context.Context, id string) error {
 		Deleted:        true,
 	})
 	return nil
+}
+
+// ListPinned returns pinned conversations, most recently pinned first. List
+// leaves them out, so paging the history never shows a pinned chat twice.
+func (s *ConversationService) ListPinned(ctx context.Context) ([]domain.Conversation, error) {
+	return s.rt.store.ListPinnedConversations(ctx)
+}
+
+func (s *ConversationService) SetPinned(ctx context.Context, id string, pinned bool) error {
+	convID, err := domain.ParseConversationID(id)
+	if err != nil {
+		return err
+	}
+	if err := s.rt.store.SetConversationPinned(ctx, convID, pinned); err != nil {
+		return err
+	}
+	s.rt.broadcastConversationChanged(ConversationChangedEvent{ConversationID: string(convID)})
+	return nil
+}
+
+// ExportMarkdown asks where to save the conversation's current branch as
+// Markdown and writes it there. It returns the saved path, or "" if the
+// person canceled.
+func (s *ConversationService) ExportMarkdown(ctx context.Context, id string) (string, error) {
+	convID, err := domain.ParseConversationID(id)
+	if err != nil {
+		return "", err
+	}
+	conv, err := s.rt.store.GetConversation(ctx, convID)
+	if err != nil {
+		return "", err
+	}
+	var branch []domain.Message
+	if conv.ActiveLeafID != nil {
+		if branch, err = s.rt.store.GetBranch(ctx, convID, *conv.ActiveLeafID); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return "", err
+		}
+	}
+	names := s.modelNames(ctx, branch)
+	doc := renderMarkdown(conv, branch, func(ref domain.ModelRef) string {
+		if n := names[ref]; n != "" {
+			return n
+		}
+		return ref.Model
+	}, time.Now())
+
+	dest, err := s.rt.saveFile(mygo.CallerWindow(ctx), exportFilename(conv.Title))
+	if err != nil || dest == "" {
+		return "", err
+	}
+	if err := os.WriteFile(dest, []byte(doc), 0o644); err != nil {
+		return "", fmt.Errorf("conversation: write export: %w", err)
+	}
+	return dest, nil
+}
+
+// modelNames maps the models used in branch to their display names.
+func (s *ConversationService) modelNames(ctx context.Context, branch []domain.Message) map[domain.ModelRef]string {
+	names := map[domain.ModelRef]string{}
+	seen := map[domain.ProviderID]bool{}
+	for _, m := range branch {
+		if m.Model == nil || seen[m.Model.Provider] {
+			continue
+		}
+		seen[m.Model.Provider] = true
+		models, err := s.rt.store.ListModels(ctx, m.Model.Provider)
+		if err != nil {
+			continue
+		}
+		for _, mi := range models {
+			if mi.DisplayName != "" {
+				names[mi.Ref] = mi.DisplayName
+			}
+		}
+	}
+	return names
 }
 
 func (s *ConversationService) Search(ctx context.Context, query string) ([]store.SearchResult, error) {

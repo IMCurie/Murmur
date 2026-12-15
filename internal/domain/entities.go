@@ -83,8 +83,15 @@ type Conversation struct {
 	Title        string         `json:"title"`
 	ActiveLeafID *MessageID     `json:"activeLeafId"`
 	SystemPrompt string         `json:"systemPrompt,omitempty"`
-	CreatedAt    time.Time      `json:"createdAt"`
-	UpdatedAt    time.Time      `json:"updatedAt"`
+	// Model is the model the conversation last ran with.
+	Model *ModelRef `json:"model,omitempty"`
+	// PinnedAt is set while the conversation is pinned to the top of the sidebar.
+	PinnedAt *time.Time `json:"pinnedAt,omitempty"`
+	// Temporary conversations stay out of the history and search, get no
+	// generated title, and are deleted when the app starts.
+	Temporary bool      `json:"temporary,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 type MCPTransport interface {

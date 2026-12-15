@@ -17,6 +17,8 @@ export interface ChannelChatTransportConfig {
   getModel: () => ModelRef | null;
   getOptions: () => RunOptions;
   getSkills?: () => string[];
+  /** Settings for a conversation that doesn't exist yet; the backend ignores them afterwards. */
+  getNewChat?: () => { temporary?: boolean; systemPrompt?: string };
   consumeAllowSession?: (approvalId: string) => boolean;
 }
 
@@ -297,6 +299,7 @@ export class ChannelChatTransport implements ChatTransport<UIMessage> {
     const previousMessage = messages.length >= 2 ? messages[messages.length - 2] : undefined;
     const parentId = overrides.parentId ?? (previousMessage && isUUIDv7(previousMessage.id) ? previousMessage.id : undefined);
     const skills = overrides.skills ?? this.config.getSkills?.() ?? [];
+    const newChat = this.config.getNewChat?.() ?? {};
 
     return {
       conversationId,
@@ -305,6 +308,8 @@ export class ChannelChatTransport implements ChatTransport<UIMessage> {
       userMessage: extractUserInput(lastMessage),
       model,
       ...(skills.length > 0 ? { skills } : {}),
+      ...(newChat.temporary ? { temporary: true } : {}),
+      ...(newChat.systemPrompt?.trim() ? { systemPrompt: newChat.systemPrompt.trim() } : {}),
       options,
     };
   }

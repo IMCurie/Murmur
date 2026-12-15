@@ -282,6 +282,8 @@ const worstSkills = {
 export function applyDataset(base: ChatbotBridge, dataset: Dataset): ChatbotBridge {
   if (dataset === "demo") return base;
   const b: ChatbotBridge = { ...base, conversations: { ...base.conversations }, providers: { ...base.providers }, mcp: { ...base.mcp }, skills: { ...base.skills }, settings: { ...base.settings }, chat: { ...base.chat }, events: { ...base.events } };
+  // The demo's pinned chat belongs to the demo data, not to these datasets.
+  b.conversations.listPinned = async () => [];
   const emptyDetail = (id: string): ConversationDetail => ({ conversation: { id, title: "", activeLeafId: null, createdAt: ago(0), updatedAt: ago(0) }, messages: [], branches: {}, runState: "idle" });
 
   if (dataset === "empty") {
@@ -347,7 +349,9 @@ export function applyDataset(base: ChatbotBridge, dataset: Dataset): ChatbotBrid
   }
 
   // worst
-  b.conversations.list = async () => ({ items: worstConversations, nextCursor: "" });
+  // Pin the first (longest-titled) chat so the Pinned group gets the worst case too.
+  b.conversations.listPinned = async () => worstConversations.slice(0, 1);
+  b.conversations.list = async () => ({ items: worstConversations.slice(1), nextCursor: "" });
   b.conversations.get = async (id) => {
     if (id === "w-long") return worstThread();
     if (id === "w-approval") return worstApproval();

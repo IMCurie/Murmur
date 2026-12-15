@@ -1,9 +1,11 @@
+import { ContextMenu as BaseContextMenu } from "@base-ui/react/context-menu";
 import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { Check } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn";
 
 export const Menu = BaseMenu;
+export const ContextMenu = BaseContextMenu;
 
 export const menuPopupClass =
   "macos-no-drag z-50 min-w-[200px] origin-[var(--transform-origin)] rounded-[11px] bg-raised p-[5px] text-[13px] text-fg shadow-popover outline-none transition-[opacity,transform] duration-150 ease-[var(--ease-out)] data-[ending-style]:duration-100 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 dark:bg-[#2b2b2a]";
@@ -50,4 +52,15 @@ export function MenuRadioItem({ className, children, ...props }: ComponentProps<
 
 export function MenuSeparator() {
   return <BaseMenu.Separator className="mx-2 my-[5px] h-px bg-line" />;
+}
+
+/** The popup of a right-click menu, styled like MenuPopup and opened at the pointer. */
+export function ContextMenuPopup({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <BaseContextMenu.Portal>
+      <BaseContextMenu.Positioner className="z-50">
+        <BaseContextMenu.Popup className={cn(menuPopupClass, className)}>{children}</BaseContextMenu.Popup>
+      </BaseContextMenu.Positioner>
+    </BaseContextMenu.Portal>
+  );
 }

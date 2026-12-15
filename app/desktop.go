@@ -199,6 +199,24 @@ func (d *Desktop) BuildMenu() *mygo.Menu {
 						d.rt.broadcastUIAction(UIActionEvent{Action: "new-chat"})
 					},
 				},
+				{
+					ID:          "file.new-temporary-chat",
+					Label:       "New Temporary Chat",
+					Accelerator: "CmdOrCtrl+Shift+N",
+					Click: func(*mygo.MenuItem, *mygo.Window) {
+						d.EnsureMainWindow()
+						d.rt.broadcastUIAction(UIActionEvent{Action: "new-temporary-chat"})
+					},
+				},
+				mygo.Separator(),
+				{
+					ID:          "file.export-chat",
+					Label:       "Export Chat as Markdown…",
+					Accelerator: "CmdOrCtrl+Shift+E",
+					Click: func(*mygo.MenuItem, *mygo.Window) {
+						d.rt.broadcastUIAction(UIActionEvent{Action: "export-chat"})
+					},
+				},
 				mygo.Separator(),
 				{Role: mygo.RoleClose},
 			},
@@ -207,6 +225,16 @@ func (d *Desktop) BuildMenu() *mygo.Menu {
 		{
 			Label: "View",
 			Submenu: []*mygo.MenuItem{
+				{
+					ID:          "view.command-palette",
+					Label:       "Command Palette…",
+					Accelerator: "CmdOrCtrl+K",
+					Click: func(*mygo.MenuItem, *mygo.Window) {
+						d.EnsureMainWindow()
+						d.rt.broadcastUIAction(UIActionEvent{Action: "command-palette"})
+					},
+				},
+				mygo.Separator(),
 				{
 					ID:          "view.toggle-sidebar",
 					Label:       "Toggle Sidebar",
