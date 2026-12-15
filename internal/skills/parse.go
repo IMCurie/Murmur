@@ -2,6 +2,7 @@ package skills
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -88,7 +89,33 @@ func ParseSkillDir(dir string, source domain.SkillSource) (domain.Skill, error) 
 		Compatibility: strings.TrimSpace(fm.Compatibility),
 		HasScripts:    hasScripts(absDir),
 		Warnings:      warnings,
+		Origin:        readOrigin(absDir),
 	}, nil
+}
+
+// originFilename marks a skill installed from a remote source. It is
+// Murmur's bookkeeping, not part of the skill, so file listings skip it.
+const originFilename = ".murmur-source.json"
+
+func readOrigin(dir string) *domain.SkillOrigin {
+	raw, err := os.ReadFile(filepath.Join(dir, originFilename))
+	if err != nil {
+		return nil
+	}
+	var o domain.SkillOrigin
+	if json.Unmarshal(raw, &o) != nil || o.URL == "" {
+		return nil
+	}
+	return &o
+}
+
+// WriteOrigin records where the skill in dir was installed from.
+func WriteOrigin(dir string, o domain.SkillOrigin) error {
+	raw, err := json.MarshalIndent(o, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, originFilename), append(raw, '\n'), 0o644)
 }
 
 func LoadBody(skill domain.Skill) (SkillContent, error) {
@@ -264,7 +291,7 @@ func listSkillFiles(skillDir string) ([]string, error) {
 			}
 		}
 		rel, err := filepath.Rel(rootReal, path)
-		if err != nil || rel == skillFilename {
+		if err != nil || rel == skillFilename || rel == originFilename {
 			return nil
 		}
 		files = append(files, filepath.ToSlash(rel))

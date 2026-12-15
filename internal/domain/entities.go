@@ -419,6 +419,16 @@ type Skill struct {
 	Compatibility string      `json:"compatibility,omitempty"`
 	HasScripts    bool        `json:"hasScripts"`
 	Warnings      []string    `json:"warnings,omitempty"`
+	// Origin is set for skills installed from GitHub or skills.sh.
+	Origin *SkillOrigin `json:"origin,omitempty"`
+}
+
+// SkillOrigin records where a remotely installed skill came from.
+type SkillOrigin struct {
+	// Source is the "owner/repo[/path][@skill]" it was installed from.
+	Source string `json:"source"`
+	URL    string `json:"url"`
+	Commit string `json:"commit,omitempty"`
 }
 
 type ArtifactKind string

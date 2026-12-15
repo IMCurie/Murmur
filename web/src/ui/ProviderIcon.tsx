@@ -5,6 +5,7 @@ import bytedance from "@lobehub/icons-static-svg/icons/doubao-color.svg";
 import claude from "@lobehub/icons-static-svg/icons/claude-color.svg";
 import cohere from "@lobehub/icons-static-svg/icons/cohere-color.svg";
 import deepseek from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
+import github from "@lobehub/icons-static-svg/icons/github.svg";
 import gemini from "@lobehub/icons-static-svg/icons/gemini-color.svg";
 import hunyuan from "@lobehub/icons-static-svg/icons/hunyuan-color.svg";
 import inflection from "@lobehub/icons-static-svg/icons/inflection.svg";
@@ -108,4 +109,9 @@ export function ModelIcon({ modelId, providerKind, className }: { modelId: strin
 /** The logo of a vendor, as used for model sub-group headers. */
 export function VendorIcon({ vendor, className }: { vendor: Vendor; className?: string }) {
   return <Logo logo={VENDOR_LOGO[vendor]} label={VENDOR_LABEL[vendor]} className={className} />;
+}
+
+/** The GitHub mark, for skills installed from a repository. */
+export function GitHubIcon({ className }: { className?: string }) {
+  return <Logo logo={{ src: github, mono: true }} label="GitHub" className={className} />;
 }

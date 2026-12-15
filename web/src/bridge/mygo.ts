@@ -234,6 +234,38 @@ export type ProviderID = string;
 
 export type ProviderKind = "anthropic" | "openai" | "google" | "deepseek" | "openrouter" | "ollama" | "openai-compatible";
 
+/** RemoteCandidate is a skill found in a remote repository. */
+export interface RemoteCandidate {
+  /**
+   * RelPath is the skill folder relative to the repository root ("" for a
+   * repository that is itself a skill), with forward slashes.
+   */
+  relPath: string;
+  preview: InstallPreview;
+  /** Error explains why this folder can't be installed; Preview is then partial. */
+  error?: string;
+  /** Installed means a skill with this name is already in the catalog. */
+  installed: boolean;
+}
+
+export interface RemoteInstallFailure {
+  relPath: string;
+  error: string;
+}
+
+export interface RemoteInstallResult {
+  installed: Skill[];
+  failed: RemoteInstallFailure[];
+}
+
+export interface RemotePreview {
+  /** Source is the canonical spelling to pass back to InstallRemote. */
+  source: string;
+  url: string;
+  commit: string;
+  candidates: RemoteCandidate[];
+}
+
 export interface ResourceContent {
   uri: string;
   mimeType?: string;
@@ -319,6 +351,8 @@ export interface Skill {
   compatibility?: string;
   hasScripts: boolean;
   warnings?: string[];
+  /** Origin is set for skills installed from GitHub or skills.sh. */
+  origin?: SkillOrigin;
 }
 
 export interface SkillListResponse {
@@ -330,9 +364,25 @@ export interface SkillListResponse {
 
 export type SkillName = string;
 
+/** SkillOrigin records where a remotely installed skill came from. */
+export interface SkillOrigin {
+  /** Source is the "owner/repo[/path][@skill]" it was installed from. */
+  source: string;
+  url: string;
+  commit?: string;
+}
+
 export type SkillSource = "installed" | "linked";
 
 export interface SkillsChangedEvent {}
+
+/** SkillsShResult is one hit from the skills.sh directory. */
+export interface SkillsShResult {
+  id: string;
+  name: string;
+  source: string;
+  installs: number;
+}
 
 export interface ToolInfo {
   qualifiedName: string;
@@ -448,12 +498,24 @@ export const SkillService = {
   addFolder: bind<[string], void>("SkillService.AddFolder", (dir: string) => [dir]),
   detectFolders: bind<[], string[]>("SkillService.DetectFolders", () => []),
   install: bind<[string], Skill>("SkillService.Install", (path: string) => [path]),
+  /**
+   * InstallRemote installs the skills at relPaths from source, re-fetching the
+   * commit that was previewed so what is installed is what was shown.
+   */
+  installRemote: bind<[string, string, string[]], RemoteInstallResult>("SkillService.InstallRemote", (source: string, commit: string, relPaths: string[]) => [source, commit, relPaths]),
   list: bind<[], SkillListResponse>("SkillService.List", () => []),
   pickFolder: bind<[], string>("SkillService.PickFolder", () => []),
   pickInstallSource: bind<[], string>("SkillService.PickInstallSource", () => []),
   previewInstall: bind<[string], InstallPreview>("SkillService.PreviewInstall", (path: string) => [path]),
+  /**
+   * PreviewRemote fetches a GitHub repository (or skills.sh entry) and lists
+   * the skills it holds, without installing anything.
+   */
+  previewRemote: bind<[string], RemotePreview>("SkillService.PreviewRemote", (source: string) => [source]),
   removeFolder: bind<[string], void>("SkillService.RemoveFolder", (dir: string) => [dir]),
   reveal: bind<[string], void>("SkillService.Reveal", (dir: string) => [dir]),
+  /** SearchSkillsSh searches the skills.sh directory. */
+  searchSkillsSh: bind<[string], SkillsShResult[]>("SkillService.SearchSkillsSh", (query: string) => [query]),
   setEnabled: bind<[string, boolean], void>("SkillService.SetEnabled", (dir: string, enabled: boolean) => [dir, enabled]),
   uninstall: bind<[string], void>("SkillService.Uninstall", (name: string) => [name]),
 } as const;
