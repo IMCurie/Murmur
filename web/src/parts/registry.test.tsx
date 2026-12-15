@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatbotBridge } from "../bridge/client";
-import { SourcesDrawer } from "../features/thread/SourcesDrawer";
 import { partRenderers, renderMessagePart, toolRenderers } from "./registry";
 import { injectCitationLinks } from "./TextPart";
 import { safeHttpUrl, type PartRenderContext } from "./types";
@@ -47,7 +46,7 @@ describe("partRenderers and toolRenderers registries", () => {
     expect(badge).toHaveAttribute("href", "https://example.com/docs");
   });
 
-  it("blocks non-http(s) javascript: URLs in citation badges and SourcesDrawer", () => {
+  it("blocks non-http(s) javascript: URLs in citation badges", () => {
     expect(safeHttpUrl("https://example.com/ok")).toBe("https://example.com/ok");
     expect(safeHttpUrl("http://localhost:8080/a")).toBe("http://localhost:8080/a");
     expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
@@ -63,17 +62,12 @@ describe("partRenderers and toolRenderers registries", () => {
           "unsafe-p",
           makeCtx({ sources: unsafeSources }),
         )}
-        <SourcesDrawer sources={unsafeSources} onClose={() => {}} />
       </>,
     );
 
     const badge = screen.getByTestId("citation-badge-1");
     expect(badge.tagName).toBe("SPAN");
     expect(badge).not.toHaveAttribute("href");
-
-    const drawerItem = screen.getByTestId("source-item-1");
-    expect(drawerItem.tagName).toBe("DIV");
-    expect(drawerItem).not.toHaveAttribute("href");
   });
 
   it("renders ToolCard approval actions and calls onApproveTool", () => {

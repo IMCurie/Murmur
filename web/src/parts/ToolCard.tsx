@@ -1,6 +1,5 @@
 import { AppWindow, Check, Loader2, ShieldAlert, Wrench, X } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { cn } from "../ui/cn";
 import { ActivityRow, DetailBlock } from "./Activity";
@@ -62,7 +61,6 @@ export function ToolCard({ part, ctx }: ToolRendererProps) {
         <ApprovalCard
           icon={<ShieldAlert />}
           title={server ? `Allow ${server} to ${action.toLowerCase()}?` : `Allow ${action.toLowerCase()}?`}
-          subtitle="Review what the model wants to send before it runs."
           approvalId={part.approval.id}
           onDecide={ctx.onApproveTool}
         >
@@ -88,7 +86,6 @@ export function ToolCard({ part, ctx }: ToolRendererProps) {
       label={label}
       trailing={
         <>
-          {part.providerExecuted && <Badge tone="neutral">Native</Badge>}
           {part.state === "output-available" && <Check className="h-3.5 w-3.5 shrink-0 text-success" />}
         </>
       }

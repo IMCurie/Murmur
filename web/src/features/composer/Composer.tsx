@@ -1,17 +1,15 @@
-import { ArrowUp, ChevronDown, FileText, Globe, Lightbulb, Plus, Sparkles, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { ArrowUp, ChevronDown, FileText, Globe, Lightbulb, Plus, X } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
 import type { FilePart, ModelInfo } from "../../bridge/mygo";
-import { useSkillsStore } from "../../stores/skillsStore";
 import { Button } from "../../ui/Button";
-import { Menu, MenuGroupLabel, MenuPopup, MenuRadioItem } from "../../ui/Menu";
+import { Menu, MenuPopup, MenuRadioItem } from "../../ui/Menu";
 import { cn } from "../../ui/cn";
 
 export interface ComposerSubmitPayload {
   text: string;
   files: FilePart[];
-  skills: string[];
   webSearch: boolean;
   reasoningEffort?: string;
 }
@@ -33,42 +31,16 @@ export function Composer({
   onSubmit,
   onStop,
 }: ComposerProps) {
-  const skills = useSkillsStore((s) => s.skills);
-  const enabledSkills = useMemo(() => skills.filter((s) => s.enabled), [skills]);
-
   const [text, setText] = useState("");
   const [files, setFiles] = useState<FilePart[]>([]);
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [webSearch, setWebSearch] = useState(false);
   const [reasoningEffort, setReasoningEffort] = useState<string>("medium");
   const [dragActive, setDragActive] = useState(false);
-  const [skillMenuIndex, setSkillMenuIndex] = useState(0);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const canSearch = Boolean(modelInfo?.caps.nativeWebSearch || hasFallbackSearch);
   const canReason = Boolean(modelInfo?.caps.reasoning);
-
-  const slashMatch = useMemo(() => {
-    const match = text.match(/(?:^|\s)\/([a-z0-9-]*)$/i);
-    return match ? match[1] ?? "" : null;
-  }, [text]);
-
-  const matchingSkills = useMemo(() => {
-    if (slashMatch === null) return [];
-    const q = slashMatch.toLowerCase();
-    return enabledSkills.filter(
-      (s) =>
-        !selectedSkills.includes(s.name) &&
-        (s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)),
-    );
-  }, [slashMatch, enabledSkills, selectedSkills]);
-
-  const showSlashMenu = slashMatch !== null && matchingSkills.length > 0;
-
-  useEffect(() => {
-    setSkillMenuIndex(0);
-  }, [slashMatch]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -76,12 +48,6 @@ export function Composer({
     el.style.height = "auto";
     el.style.height = `${Math.min(240, Math.max(28, el.scrollHeight))}px`;
   }, [text]);
-
-  const pickSkill = (skillName: string) => {
-    setSelectedSkills((prev) => (prev.includes(skillName) ? prev : [...prev, skillName]));
-    setText((prev) => prev.replace(/(?:^|\s)\/[a-z0-9-]*$/i, (m) => (m.startsWith(" ") ? " " : "")));
-    textareaRef.current?.focus();
-  };
 
   const validateAndAppendFiles = (incoming: FilePart[]) => {
     const accepted: FilePart[] = [];
@@ -156,42 +122,16 @@ export function Composer({
     const payload: ComposerSubmitPayload = {
       text: trimmed,
       files,
-      skills: selectedSkills,
       webSearch: canSearch ? webSearch : false,
       reasoningEffort: canReason ? reasoningEffort : undefined,
     };
 
     setText("");
     setFiles([]);
-    setSelectedSkills([]);
     await onSubmit(payload);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (showSlashMenu) {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSkillMenuIndex((i) => (i + 1) % matchingSkills.length);
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSkillMenuIndex((i) => (i - 1 + matchingSkills.length) % matchingSkills.length);
-        return;
-      }
-      if (e.key === "Enter" || e.key === "Tab") {
-        e.preventDefault();
-        const chosen = matchingSkills[skillMenuIndex];
-        if (chosen) pickSkill(chosen.name);
-        return;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setText((prev) => prev.replace(/\/[a-z0-9-]*$/i, ""));
-        return;
-      }
-    }
-
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void submitCurrent();
@@ -214,60 +154,8 @@ export function Composer({
         dragActive && "shadow-[0_0_0_2px_var(--accent),0_10px_32px_-10px_rgba(0,0,0,0.2)]",
       )}
     >
-      {showSlashMenu && (
-        <div
-          data-testid="skill-slash-popover"
-          role="listbox"
-          className="rise-in absolute bottom-full left-0 z-30 mb-2 w-[340px] overflow-hidden rounded-[14px] bg-raised p-[5px] shadow-popover dark:bg-[#2b2b2a]"
-        >
-          <div className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-semibold text-fg-3">Skills</div>
-          {matchingSkills.map((skill, idx) => (
-            <button
-              key={skill.dir}
-              type="button"
-              role="option"
-              aria-selected={idx === skillMenuIndex}
-              data-testid={`skill-option-${skill.name}`}
-              onMouseEnter={() => setSkillMenuIndex(idx)}
-              onClick={() => pickSkill(skill.name)}
-              className={cn(
-                "flex w-full cursor-default items-start gap-2.5 rounded-[9px] px-2.5 py-2 text-left",
-                idx === skillMenuIndex && "bg-pressed",
-              )}
-            >
-              <span className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-accent-soft text-accent">
-                <Sparkles className="h-3.5 w-3.5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[13px] font-medium text-fg">{skill.name}</span>
-                <span className="mt-0.5 block line-clamp-1 text-[12px] text-fg-2">{skill.description}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {(selectedSkills.length > 0 || files.length > 0) && (
+      {files.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-3.5 pt-3">
-          {selectedSkills.map((name) => (
-            <span
-              key={name}
-              data-testid={`selected-skill-tag-${name}`}
-              className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft pl-2.5 pr-1 text-[12.5px] font-medium text-accent"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {name}
-              <button
-                type="button"
-                aria-label={`Remove skill ${name}`}
-                onClick={() => setSelectedSkills((prev) => prev.filter((s) => s !== name))}
-                className="flex h-5 w-5 cursor-default items-center justify-center rounded-full hover:bg-accent-soft"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
-
           {files.map((file, idx) => (
             <span
               key={`${file.url}-${idx}`}
@@ -296,7 +184,7 @@ export function Composer({
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={enabledSkills.length > 0 ? "Ask anything, or type / for a skill" : "Ask anything"}
+        placeholder="Ask anything"
         rows={1}
         disabled={disabled}
         className="block w-full resize-none bg-transparent px-[18px] pb-1 pt-[15px] text-[15px] leading-[1.55] tracking-[-0.006em] text-fg outline-none placeholder:text-fg-3 disabled:opacity-50"
@@ -344,7 +232,6 @@ export function Composer({
                 <ChevronDown className="h-3 w-3 text-fg-3" />
               </Menu.Trigger>
               <MenuPopup className="min-w-[180px]">
-                <MenuGroupLabel>Thinking effort</MenuGroupLabel>
                 <Menu.RadioGroup value={reasoningEffort} onValueChange={(v) => setReasoningEffort(String(v))}>
                   {["low", "medium", "high"].map((v) => (
                     <MenuRadioItem key={v} value={v}>
@@ -364,7 +251,7 @@ export function Composer({
             onClick={onStop}
             title="Stop generating"
             aria-label="Stop generating"
-            className="focus-ring flex h-8 w-8 cursor-default items-center justify-center rounded-full bg-fg text-main transition-transform duration-100 active:scale-95"
+            className="focus-ring flex h-8 w-8 cursor-default items-center justify-center rounded-full bg-fg text-main transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
           >
             <span className="h-[10px] w-[10px] rounded-[2.5px] bg-current" />
           </button>
@@ -377,7 +264,7 @@ export function Composer({
             title="Send (Return)"
             aria-label="Send message"
             className={cn(
-              "focus-ring flex h-8 w-8 cursor-default items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-95",
+              "focus-ring flex h-8 w-8 cursor-default items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
               canSend ? "bg-fg text-main" : "bg-pressed text-fg-4",
             )}
           >

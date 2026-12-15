@@ -1,9 +1,8 @@
-import { PanelLeft, PanelRight, Search, SlidersHorizontal, Sparkles, SquarePen } from "lucide-react";
+import { PanelLeft, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { api, syncMyGoThemePreferences } from "./bridge/client";
 import { ArtifactPanel } from "./features/artifact/ArtifactPanel";
-import { CommandPalette } from "./features/command/CommandPalette";
 import { ModelPicker } from "./features/model/ModelPicker";
 import { SettingsView } from "./features/settings/SettingsView";
 import { Sidebar } from "./features/sidebar/Sidebar";
@@ -13,7 +12,6 @@ import { useSettingsStore } from "./stores/settingsStore";
 import { useSidebarStore } from "./stores/sidebarStore";
 import { useSkillsStore } from "./stores/skillsStore";
 import { useUIStore, type SettingsTab } from "./stores/uiStore";
-import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
 
 function isSettingsPathname(pathname: string): boolean {
@@ -26,14 +24,9 @@ export function App() {
   );
 
   const sidebarOpen = useUIStore((s) => s.sidebarOpen);
-  const artifactOpen = useUIStore((s) => s.artifactOpen);
-  const updateAvailableVersion = useUIStore((s) => s.updateAvailableVersion);
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
   const toggleArtifact = useUIStore((s) => s.toggleArtifact);
-  const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
-  const setUpdateAvailableVersion = useUIStore((s) => s.setUpdateAvailableVersion);
   const setSettingsTab = useUIStore((s) => s.setSettingsTab);
-  const setSystemPromptOpen = useUIStore((s) => s.setSystemPromptOpen);
 
   const activeConversationId = useSidebarStore((s) => s.activeConversationId);
   const isDraftConversation = useSidebarStore((s) => s.isDraftConversation);
@@ -102,16 +95,12 @@ export function App() {
         void hydrateSkills();
       }),
       api.events.updateAvailable((evt) => {
-        if (evt.version) {
-          setUpdateAvailableVersion(evt.version);
-          toast.info(`Update ${evt.version} is available.`);
-        }
+        if (evt.version) toast.info(`Update ${evt.version} is available.`);
       }),
       api.events.uiAction((evt) => {
         if (evt.action === "new-chat") startNewChat();
         else if (evt.action === "toggle-sidebar") toggleSidebar();
         else if (evt.action === "toggle-artifact") toggleArtifact();
-        else if (evt.action === "open-command-palette") setCommandPaletteOpen(true);
         else if (evt.action === "open-conversation" && evt.conversationId) {
           selectConversation(evt.conversationId);
         }
@@ -138,8 +127,6 @@ export function App() {
     loadConversations,
     refreshModels,
     selectConversation,
-    setCommandPaletteOpen,
-    setUpdateAvailableVersion,
     startNewChat,
     toggleArtifact,
     toggleSidebar,
@@ -181,8 +168,8 @@ export function App() {
       <div
         className={`my-1.5 mr-1.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-main shadow-panel ${sidebarOpen ? "" : "ml-1.5"}`}
       >
-        <header className="macos-drag flex h-10 shrink-0 items-center justify-between gap-2 px-2">
-          <div className={`flex min-w-0 items-center gap-0.5 ${sidebarOpen ? "" : "pl-[70px]"}`}>
+        <header className="macos-drag flex h-10 shrink-0 items-center gap-0.5 px-2">
+          <div className={`flex min-w-0 flex-1 items-center gap-0.5 ${sidebarOpen ? "" : "pl-[70px]"}`}>
             {!sidebarOpen && (
               <>
                 <Button variant="ghost" size="icon" onClick={toggleSidebar} title="Show Sidebar (⌘\)" aria-label="Toggle Sidebar">
@@ -191,65 +178,17 @@ export function App() {
                 <Button variant="ghost" size="icon" onClick={() => startNewChat()} title="New Chat (⌘N)" aria-label="New Chat">
                   <SquarePen />
                 </Button>
-                <span className="mx-1 h-4 w-px bg-line" />
               </>
             )}
-            <ModelPicker />
-            {updateAvailableVersion && (
-              <Badge tone="accent" className="macos-no-drag ml-1">
-                <Sparkles />
-                Update {updateAvailableVersion}
-              </Badge>
-            )}
-          </div>
-
-          <div className="flex items-center gap-0.5">
-            {!isDraftConversation && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setSystemPromptOpen(true)}
-                title="System Prompt"
-                aria-label="System Prompt"
-              >
-                <SlidersHorizontal />
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              data-testid="command-palette-trigger"
-              onClick={() => setCommandPaletteOpen(true)}
-              title="Search and commands (⌘K)"
-              aria-label="Command Palette"
-            >
-              <Search />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              data-testid="toggle-artifact-btn"
-              onClick={toggleArtifact}
-              title="Toggle Artifact Panel (⌘⇧\)"
-              aria-label="Toggle Artifact Panel"
-              className={artifactOpen ? "bg-pressed text-fg" : undefined}
-            >
-              <PanelRight />
-            </Button>
+            <ModelPicker onOpenSettings={() => openSettings("providers")} />
           </div>
         </header>
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <ThreadView
-            conversationId={activeConversationId}
-            isDraft={isDraftConversation}
-            onOpenSettingsTab={(tab) => openSettings(tab)}
-          />
+          <ThreadView conversationId={activeConversationId} isDraft={isDraftConversation} />
         </div>
       </div>
       <ArtifactPanel />
-
-      <CommandPalette onOpenSettings={() => openSettings()} />
       <AppToaster />
     </div>
   );

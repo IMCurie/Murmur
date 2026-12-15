@@ -223,15 +223,6 @@ func (d *Desktop) BuildMenu() *mygo.Menu {
 						d.rt.broadcastUIAction(UIActionEvent{Action: "toggle-artifact"})
 					},
 				},
-				{
-					ID:          "view.command-palette",
-					Label:       "Command Palette",
-					Accelerator: "CmdOrCtrl+K",
-					Click: func(*mygo.MenuItem, *mygo.Window) {
-						d.EnsureMainWindow()
-						d.rt.broadcastUIAction(UIActionEvent{Action: "open-command-palette"})
-					},
-				},
 				mygo.Separator(),
 				{Role: mygo.RoleReload},
 				{Role: mygo.RoleForceReload},

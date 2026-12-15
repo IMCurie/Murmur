@@ -2,29 +2,26 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useSettingsStore } from "../../stores/settingsStore";
-import { Badge } from "../../ui/Badge";
+import { useUIStore } from "../../stores/uiStore";
 import { Button } from "../../ui/Button";
+import { SettingsHeader } from "../../ui/Settings";
 import { Switch } from "../../ui/Switch";
-
-function formatContextWindow(tokens: number): string {
-  if (!tokens) return "";
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M ctx`;
-  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k ctx`;
-  return `${tokens} ctx`;
-}
+import { count, modelLabel } from "../../ui/format";
 
 export function ModelsTab() {
   const providers = useSettingsStore((s) => s.providers);
   const modelsByProvider = useSettingsStore((s) => s.modelsByProvider);
   const refreshModels = useSettingsStore((s) => s.refreshModels);
   const setModelEnabled = useSettingsStore((s) => s.setModelEnabled);
+  const loaded = useSettingsStore((s) => s.loaded);
+  const setSettingsTab = useUIStore((s) => s.setSettingsTab);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
 
   const handleRefresh = async (providerId: string) => {
     setRefreshingId(providerId);
     try {
       const list = await refreshModels(providerId, true);
-      toast.success(`Loaded ${list.length} models for ${providerId}`);
+      toast.success(`Loaded ${count(list.length, "model", "models")} for ${providerId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to refresh models");
     } finally {
@@ -33,17 +30,15 @@ export function ModelsTab() {
   };
 
   return (
-    <div data-testid="settings-panel-models" className="space-y-5">
-      <div>
-        <h2 className="text-[20px] font-semibold tracking-[-0.022em] text-fg">Models</h2>
-        <p className="mt-1 max-w-[520px] text-[12.5px] leading-relaxed text-fg-3">
-          Enable or hide models per provider and inspect capabilities (Vision, PDF, Reasoning, Tools, Native Search).
-        </p>
-      </div>
+    <div data-testid="settings-panel-models">
+      <SettingsHeader title="Models" />
 
-      {providers.length === 0 ? (
-        <div className="rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04] p-6 text-center text-[12.5px] text-fg-3">
-          Add a provider first to manage its models.
+      {!loaded ? null : providers.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-[10px] bg-raised p-6 text-[12.5px] text-fg-3 shadow-raised dark:bg-white/[0.04]">
+          No providers
+          <Button variant="secondary" size="sm" onClick={() => setSettingsTab("providers")}>
+            Add Provider
+          </Button>
         </div>
       ) : (
         <div className="space-y-4">
@@ -55,10 +50,7 @@ export function ModelsTab() {
                 className="overflow-hidden rounded-[10px] bg-raised shadow-raised dark:bg-white/[0.04]"
               >
                 <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-fg">{provider.name}</div>
-                    <div className="text-[11.5px] text-fg-3">{models.length} models</div>
-                  </div>
+                  <div className="min-w-0 truncate text-[12.5px] font-semibold text-fg">{provider.name}</div>
                   <Button
                     variant="secondary"
                     size="xs"
@@ -72,35 +64,19 @@ export function ModelsTab() {
 
                 {models.length === 0 ? (
                   <div className="p-4 text-center text-[12.5px] text-fg-3">
-                    No models cached. Click Refresh to fetch models.
+                    No models
                   </div>
                 ) : (
                   <div className="divide-y divide-[var(--border-subtle)]">
                     {models.map((m) => (
-                      <div key={m.ref.model} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-[12.5px] font-medium text-fg">
-                              {m.displayName || m.ref.model}
-                            </span>
-                            {m.contextWindow > 0 && (
-                              <span className="font-mono text-[11.5px] text-fg-3">
-                                {formatContextWindow(m.contextWindow)}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {m.caps.vision && <Badge tone="neutral">Vision</Badge>}
-                            {m.caps.pdf && <Badge tone="neutral">PDF</Badge>}
-                            {m.caps.reasoning && <Badge tone="accent">Reasoning</Badge>}
-                            {m.caps.tools && <Badge tone="neutral">Tools</Badge>}
-                            {m.caps.nativeWebSearch && <Badge tone="success">Native Search</Badge>}
-                          </div>
-                        </div>
+                      <div key={m.ref.model} className="flex min-h-[40px] items-center justify-between gap-3 px-3.5 py-1.5">
+                        <span title={modelLabel(m)} className="min-w-0 truncate text-[12.5px] font-medium text-fg">
+                          {modelLabel(m)}
+                        </span>
 
                         <Switch
                           checked={m.enabled}
-                          aria-label={`Enable ${m.displayName || m.ref.model}`}
+                          aria-label={`Enable ${modelLabel(m)}`}
                           onCheckedChange={(checked) => {
                             void setModelEnabled(provider.id, m.ref.model, checked).catch((err) => {
                               toast.error(err instanceof Error ? err.message : "Failed to update model");

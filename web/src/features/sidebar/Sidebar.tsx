@@ -1,43 +1,11 @@
 import { Check, PanelLeft, Pencil, Search, Settings, SquarePen, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { toast } from "sonner";
-import type { Conversation } from "../../bridge/mygo";
 import { useSidebarStore } from "../../stores/sidebarStore";
 import { useUIStore } from "../../stores/uiStore";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
-
-type SidebarRow =
-  | { kind: "header"; id: string; label: string }
-  | { kind: "item"; id: string; conversation: Conversation };
-
-function dateGroupLabel(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return "Older";
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const ts = date.getTime();
-  const dayMs = 24 * 60 * 60 * 1000;
-  if (ts >= startOfToday) return "Today";
-  if (ts >= startOfToday - dayMs) return "Yesterday";
-  if (ts >= startOfToday - 7 * dayMs) return "Previous 7 days";
-  return "Older";
-}
-
-function buildGroupedRows(conversations: Conversation[]): SidebarRow[] {
-  const rows: SidebarRow[] = [];
-  let lastGroup = "";
-  for (const conv of conversations) {
-    const group = dateGroupLabel(conv.updatedAt || conv.createdAt);
-    if (group !== lastGroup) {
-      rows.push({ kind: "header", id: `hdr-${group}`, label: group });
-      lastGroup = group;
-    }
-    rows.push({ kind: "item", id: conv.id, conversation: conv });
-  }
-  return rows;
-}
 
 export interface SidebarProps {
   onOpenSettings: () => void;
@@ -71,8 +39,6 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
     }, 180);
     return () => window.clearTimeout(timer);
   }, [searchQuery, runSearch]);
-
-  const rows = useMemo(() => buildGroupedRows(conversations), [conversations]);
 
   const commitRename = async (id: string) => {
     const trimmed = editingTitle.trim();
@@ -130,7 +96,7 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear search"
-              className="absolute right-2 rounded-full p-0.5 text-fg-3 hover:text-fg"
+              className="absolute right-2 rounded-full p-0.5 text-fg-3 transition-colors duration-150 hover:text-fg active:scale-[0.97]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -157,29 +123,19 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                     }}
                     className="w-full cursor-default rounded-[8px] px-2.5 py-2 text-left transition-colors hover:bg-hover"
                   >
-                    <div className="truncate text-[13px] font-medium text-fg">{res.title || "Untitled"}</div>
+                    <div dir="auto" className="truncate text-[13px] font-medium text-fg">{res.title || "Untitled"}</div>
                     <div className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-fg-2">{res.snippet}</div>
                   </button>
                 ))}
               </div>
             )}
           </div>
-        ) : rows.length === 0 ? (
-          <div className="px-6 py-10 text-center text-[12px] leading-relaxed text-fg-3">
-            Your conversations will show up here.
-          </div>
         ) : (
           <Virtuoso
             style={{ height: "100%" }}
-            data={rows}
+            data={conversations}
             endReached={() => void loadMore()}
-            components={{ Footer: () => <div className="h-3" /> }}
-            itemContent={(_index, row) => {
-              if (row.kind === "header") {
-                return <div className="px-[22px] pb-1 pt-4 text-[11.5px] font-semibold text-fg-3">{row.label}</div>;
-              }
-
-              const conv = row.conversation;
+            itemContent={(_index, conv) => {
               const isActive = conv.id === activeConversationId;
               const runState = runStates[conv.id];
               const isRunning = runState === "starting" || runState === "streaming" || runState === "running-tools";
@@ -224,18 +180,15 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                         <button
                           type="button"
                           onClick={() => selectConversation(conv.id)}
-                          onDoubleClick={() => {
-                            setEditingId(conv.id);
-                            setEditingTitle(conv.title || "");
-                          }}
                           className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 pl-2.5 pr-2 text-left group-hover:pr-14"
                         >
-                          <span className="truncate">{conv.title || "Untitled"}</span>
+                          <span dir="auto" title={conv.title || undefined} className="truncate">{conv.title || "Untitled"}</span>
                           {isRunning && (
-                            <span title="Generating…" aria-label="Running" className="relative ml-auto flex h-1.5 w-1.5 shrink-0">
-                              <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60" />
-                              <span className="relative h-1.5 w-1.5 rounded-full bg-accent" />
-                            </span>
+                            <span
+                              title="Generating…"
+                              aria-label="Running"
+                              className="ml-auto h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent motion-reduce:animate-none"
+                            />
                           )}
                           {needsApproval && (
                             <span
@@ -292,7 +245,6 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
         >
           <Settings className="h-[15px] w-[15px]" />
           <span>Settings</span>
-          <span className="kbd ml-auto">⌘,</span>
         </button>
       </div>
     </aside>

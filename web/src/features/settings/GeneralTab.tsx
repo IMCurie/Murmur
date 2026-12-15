@@ -5,7 +5,7 @@ import type { ModelRef } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
-import { Group, GroupRow, rowInputClass, rowSelectClass, SettingsHeader } from "../../ui/Settings";
+import { codeInputProps, Group, GroupRow, rowInputClass, rowSelectClass, SettingsHeader } from "../../ui/Settings";
 import { Switch } from "../../ui/Switch";
 
 function encodeModelRef(ref?: ModelRef): string {
@@ -73,13 +73,10 @@ export function GeneralTab() {
 
   return (
     <div data-testid="settings-panel-general">
-      <SettingsHeader
-        title="General"
-        description="Default models, how long a tool loop may run, and what the command sandbox can reach."
-      />
+      <SettingsHeader title="General" />
 
       <Group title="Models">
-        <GroupRow title="Default chat model" detail="Used for new conversations.">
+        <GroupRow title="New chats">
           <select
             aria-label="Default Chat Model"
             value={defaultModel}
@@ -90,7 +87,7 @@ export function GeneralTab() {
             {modelOptions}
           </select>
         </GroupRow>
-        <GroupRow title="Title generation" detail="Names conversations after the first reply.">
+        <GroupRow title="Chat titles">
           <select
             aria-label="Title Generation Model"
             value={titleModel}
@@ -101,7 +98,7 @@ export function GeneralTab() {
             {modelOptions}
           </select>
         </GroupRow>
-        <GroupRow title="Max tool steps per turn" detail="Stops a reply after this many tool calls (1–100).">
+        <GroupRow title="Max tool steps per turn">
           <input
             type="number"
             aria-label="Max Tool Steps per Turn"
@@ -114,13 +111,13 @@ export function GeneralTab() {
         </GroupRow>
       </Group>
 
-      <Group
-        title="Command Sandbox"
-        footer="Commands run under macOS Seatbelt and ask before each run. Your home folder stays unreadable unless you add it here."
-      >
-        <GroupRow title="Allow run_command" detail="Lets skills and the model run scripts in the sandbox.">
+      <Group title="Command Sandbox">
+        <GroupRow title="Run commands">
           <Switch checked={runCommandEnabled} aria-label="Enable run_command" onCheckedChange={setRunCommandEnabled} />
         </GroupRow>
+      </Group>
+
+      <Group title="Readable Folders">
         {allowedReadPaths.map((dir) => (
           <GroupRow
             key={dir}
@@ -148,9 +145,10 @@ export function GeneralTab() {
           <input
             type="text"
             aria-label="Extra read-only directory"
+            {...codeInputProps}
             value={newPath}
             onChange={(e) => setNewPath(e.target.value)}
-            placeholder="Add a read-only folder, e.g. /opt/homebrew"
+            placeholder="/opt/homebrew"
             className={cn(rowInputClass, "flex-1 font-mono placeholder:font-sans")}
           />
           <Button type="submit" variant="secondary" size="sm" disabled={!newPath.trim()}>
