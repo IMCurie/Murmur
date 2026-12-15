@@ -462,6 +462,39 @@ async function installE2EBridge(
           setEnabled: async () => {},
           previewInstall: async () => ({}),
           install: async () => ({}),
+          searchSkillsSh: async () => [{ id: "acme/kit/pdf-tools", name: "pdf-tools", source: "acme/kit", installs: 1200 }],
+          previewRemote: async (source: string) => ({
+            source,
+            url: "https://github.com/acme/kit",
+            commit: "0123456789abcdef0123456789abcdef01234567",
+            candidates: [
+              {
+                relPath: "skills/pdf-tools",
+                installed: false,
+                preview: {
+                  skill: { name: "pdf-tools", description: "Work with PDFs", dir: "", source: "installed", enabled: true, hasScripts: false },
+                  files: [],
+                  hasScripts: false,
+                },
+              },
+              {
+                relPath: "skills/pdf-writer",
+                installed: true,
+                preview: {
+                  skill: { name: "pdf-writer", description: "Generate formatted PDF reports", dir: "", source: "installed", enabled: true, hasScripts: true },
+                  files: ["scripts/run.sh"],
+                  hasScripts: true,
+                },
+              },
+            ],
+          }),
+          installRemote: async (source: string, commit: string, relPaths: string[]) => {
+            (window as unknown as { __REMOTE_INSTALL__?: unknown }).__REMOTE_INSTALL__ = { source, commit, relPaths };
+            return {
+              installed: [{ name: "pdf-tools", description: "Work with PDFs", dir: "/x/pdf-tools", source: "installed", enabled: true, hasScripts: false }],
+              failed: [],
+            };
+          },
           uninstall: async () => {},
           addFolder: async () => {},
           removeFolder: async () => {},
@@ -579,6 +612,24 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await expect(page.getByTestId("model-row-claude-haiku-4-5")).toBeVisible();
     await expect(page.getByTestId("model-row-claude-sonnet-4-6")).toHaveCount(0);
     await page.getByTestId("models-search").fill("");
+
+    // Install a skill from GitHub: preview, keep the preselection, install the previewed commit.
+    await page.getByTestId("settings-tab-skills").click();
+    await page.getByTestId("skills-add-btn").click();
+    await page.getByTestId("skills-add-github").click();
+    await expect(page.getByTestId("skills-github-fetch")).toBeDisabled();
+    await page.getByTestId("skills-github-input").fill("https://github.com/acme/kit");
+    await page.getByTestId("skills-github-fetch").click();
+    await expect(page.getByTestId("skills-remote-preview")).toContainText("0123456");
+    await expect(page.getByLabel("Install pdf-tools")).toBeChecked();
+    await expect(page.getByLabel("Install pdf-writer")).toBeDisabled();
+    await page.getByTestId("skills-remote-install").click();
+    await expect(page.getByTestId("skills-remote-preview")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __REMOTE_INSTALL__?: unknown }).__REMOTE_INSTALL__)).toEqual({
+      source: "https://github.com/acme/kit",
+      commit: "0123456789abcdef0123456789abcdef01234567",
+      relPaths: ["skills/pdf-tools"],
+    });
 
     await page.getByTestId("settings-tab-mcp").click();
 

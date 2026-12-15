@@ -90,6 +90,107 @@ func (s *SkillService) Install(ctx context.Context, path string) (domain.Skill, 
 	return installed, nil
 }
 
+// RemoteCandidate is a skill found in a remote repository.
+type RemoteCandidate struct {
+	skills.Candidate
+	// Installed means a skill with this name is already in the catalog.
+	Installed bool `json:"installed"`
+}
+
+type RemotePreview struct {
+	// Source is the canonical spelling to pass back to InstallRemote.
+	Source     string            `json:"source"`
+	URL        string            `json:"url"`
+	Commit     string            `json:"commit"`
+	Candidates []RemoteCandidate `json:"candidates"`
+}
+
+type RemoteInstallFailure struct {
+	RelPath string `json:"relPath"`
+	Error   string `json:"error"`
+}
+
+type RemoteInstallResult struct {
+	Installed []domain.Skill         `json:"installed"`
+	Failed    []RemoteInstallFailure `json:"failed"`
+}
+
+// PreviewRemote fetches a GitHub repository (or skills.sh entry) and lists
+// the skills it holds, without installing anything.
+func (s *SkillService) PreviewRemote(ctx context.Context, source string) (RemotePreview, error) {
+	src, err := skills.ParseSource(source)
+	if err != nil {
+		return RemotePreview{}, err
+	}
+	root, commit, cleanup, err := s.rt.skillFetcher.Fetch(ctx, src)
+	if err != nil {
+		return RemotePreview{}, err
+	}
+	defer cleanup()
+	found, err := skills.Discover(root, src)
+	if err != nil {
+		return RemotePreview{}, err
+	}
+	out := RemotePreview{Source: src.String(), URL: src.WebURL(), Commit: commit, Candidates: make([]RemoteCandidate, 0, len(found))}
+	for _, c := range found {
+		_, exists := s.rt.skills.Get(c.Preview.Skill.Name)
+		out.Candidates = append(out.Candidates, RemoteCandidate{Candidate: c, Installed: exists})
+	}
+	return out, nil
+}
+
+// InstallRemote installs the skills at relPaths from source, re-fetching the
+// commit that was previewed so what is installed is what was shown.
+func (s *SkillService) InstallRemote(ctx context.Context, source, commit string, relPaths []string) (RemoteInstallResult, error) {
+	if len(relPaths) == 0 {
+		return RemoteInstallResult{}, errors.New("skill: choose at least one skill to install")
+	}
+	src, err := skills.ParseSource(source)
+	if err != nil {
+		return RemoteInstallResult{}, err
+	}
+	pinned := src
+	if commit != "" {
+		pinned.Ref = commit
+	}
+	root, gotCommit, cleanup, err := s.rt.skillFetcher.Fetch(ctx, pinned)
+	if err != nil {
+		return RemoteInstallResult{}, err
+	}
+	defer cleanup()
+	if gotCommit == "" {
+		gotCommit = commit
+	}
+
+	res := RemoteInstallResult{Installed: []domain.Skill{}, Failed: []RemoteInstallFailure{}}
+	for _, rel := range relPaths {
+		at := skills.Source{Owner: src.Owner, Repo: src.Repo, Ref: gotCommit, Subpath: rel}
+		origin := domain.SkillOrigin{
+			Source: skills.Source{Owner: src.Owner, Repo: src.Repo, Subpath: rel}.String(),
+			URL:    at.WebURL(),
+			Commit: gotCommit,
+		}
+		sk, err := skills.InstallFromRepo(root, rel, s.rt.installedDir, origin)
+		if err != nil {
+			res.Failed = append(res.Failed, RemoteInstallFailure{RelPath: rel, Error: err.Error()})
+			continue
+		}
+		res.Installed = append(res.Installed, sk)
+	}
+	if len(res.Installed) > 0 {
+		if _, err := s.rt.rescanSkills(ctx); err != nil {
+			return res, err
+		}
+		s.rt.broadcastSkillsChanged()
+	}
+	return res, nil
+}
+
+// SearchSkillsSh searches the skills.sh directory.
+func (s *SkillService) SearchSkillsSh(ctx context.Context, query string) ([]skills.SkillsShResult, error) {
+	return skills.SearchSkillsSh(ctx, s.rt.skillsHTTP, s.rt.skillsSearch, query)
+}
+
 func (s *SkillService) Uninstall(ctx context.Context, name string) error {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" {

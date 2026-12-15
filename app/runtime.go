@@ -34,33 +34,37 @@ const (
 )
 
 type RuntimeOptions struct {
-	Version          string
-	DataDir          string
-	AppDataDir       string
-	HomeDir          string
-	Secrets          secrets.Store
-	AdapterFactory   chat.AdapterFactory
-	BaseEnv          map[string]string
-	SkipShellEnv     bool
-	HTTPClient       *http.Client
-	OpenExternal     func(url string) error
-	OpenPath         func(path string) error
-	ShowItemInFolder func(path string)
-	TrashItem        func(path string) error
-	PickFiles        func(parent *mygo.Window) ([]string, error)
-	PickFolder       func(parent *mygo.Window) (string, error)
-	PickSkillSource  func(parent *mygo.Window) (string, error)
-	ConfirmToolCall  func(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error)
-	WatchFiles       func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error)
-	OnOpenSettings   func()
-	OnRunState       func(convID domain.ConversationID, state domain.RunState)
-	EmitConversation func(ConversationChangedEvent)
-	EmitRunState     func(RunStateEvent)
-	EmitMCPStatus    func(MCPStatusEvent)
-	EmitModels       func(ModelsChangedEvent)
-	EmitSkills       func(SkillsChangedEvent)
-	EmitUpdate       func(UpdateAvailableEvent)
-	EmitUIAction     func(UIActionEvent)
+	Version        string
+	DataDir        string
+	AppDataDir     string
+	HomeDir        string
+	Secrets        secrets.Store
+	AdapterFactory chat.AdapterFactory
+	BaseEnv        map[string]string
+	SkipShellEnv   bool
+	HTTPClient     *http.Client
+	// SkillsCodeloadURL and SkillsSearchURL override GitHub's codeload and
+	// skills.sh for remote skill installs; empty means the real services.
+	SkillsCodeloadURL string
+	SkillsSearchURL   string
+	OpenExternal      func(url string) error
+	OpenPath          func(path string) error
+	ShowItemInFolder  func(path string)
+	TrashItem         func(path string) error
+	PickFiles         func(parent *mygo.Window) ([]string, error)
+	PickFolder        func(parent *mygo.Window) (string, error)
+	PickSkillSource   func(parent *mygo.Window) (string, error)
+	ConfirmToolCall   func(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error)
+	WatchFiles        func(ctx context.Context, path string, opts mygo.FileWatchOptions) (*mygo.FileWatcher, error)
+	OnOpenSettings    func()
+	OnRunState        func(convID domain.ConversationID, state domain.RunState)
+	EmitConversation  func(ConversationChangedEvent)
+	EmitRunState      func(RunStateEvent)
+	EmitMCPStatus     func(MCPStatusEvent)
+	EmitModels        func(ModelsChangedEvent)
+	EmitSkills        func(SkillsChangedEvent)
+	EmitUpdate        func(UpdateAvailableEvent)
+	EmitUIAction      func(UIActionEvent)
 }
 
 type Runtime struct {
@@ -78,6 +82,9 @@ type Runtime struct {
 	mcp            *mcp.Manager
 	runs           *chat.RunManager
 	baseEnv        map[string]string
+	skillFetcher   skills.Fetcher
+	skillsSearch   string
+	skillsHTTP     *http.Client
 
 	openExternal     func(url string) error
 	openPath         func(path string) error
@@ -235,6 +242,9 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 		adapterFactory:   opts.AdapterFactory,
 		skills:           catalog,
 		baseEnv:          baseEnv,
+		skillFetcher:     skills.Fetcher{Client: remoteSkillClient(opts.HTTPClient), CodeloadURL: opts.SkillsCodeloadURL},
+		skillsSearch:     opts.SkillsSearchURL,
+		skillsHTTP:       remoteSkillClient(opts.HTTPClient),
 		openExternal:     opts.OpenExternal,
 		openPath:         opts.OpenPath,
 		showItemInFolder: opts.ShowItemInFolder,
@@ -693,4 +703,13 @@ func currentProcessEnv() map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+// remoteSkillClient bounds skill downloads and searches so a stalled
+// connection can't hang the Settings window.
+func remoteSkillClient(base *http.Client) *http.Client {
+	if base != nil {
+		return base
+	}
+	return &http.Client{Timeout: 60 * time.Second}
 }

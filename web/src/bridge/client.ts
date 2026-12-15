@@ -28,6 +28,9 @@ import {
   type FilePart,
   type HealthStatus,
   type InstallPreview,
+  type RemoteInstallResult,
+  type RemotePreview,
+  type SkillsShResult,
   type MCPImportPreviewDTO,
   type MCPServerDTO,
   type MCPServerItem,
@@ -125,6 +128,9 @@ export interface ChatbotBridge {
     pickFolder(): Promise<string>;
     pickInstallSource(): Promise<string>;
     previewInstall(path: string): Promise<InstallPreview>;
+    previewRemote(source: string): Promise<RemotePreview>;
+    installRemote(source: string, commit: string, relPaths: string[]): Promise<RemoteInstallResult>;
+    searchSkillsSh(query: string): Promise<SkillsShResult[]>;
     removeFolder(dir: string): Promise<void>;
     reveal(dir: string): Promise<void>;
     setEnabled(dir: string, enabled: boolean): Promise<void>;
@@ -287,6 +293,9 @@ const defaultBridge: ChatbotBridge = {
     pickFolder: () => SkillService.pickFolder(),
     pickInstallSource: () => SkillService.pickInstallSource(),
     previewInstall: (path) => SkillService.previewInstall(path),
+    previewRemote: (source) => SkillService.previewRemote(source),
+    installRemote: (source, commit, relPaths) => SkillService.installRemote(source, commit, relPaths),
+    searchSkillsSh: (query) => SkillService.searchSkillsSh(query),
     removeFolder: (dir) => SkillService.removeFolder(dir),
     reveal: (dir) => SkillService.reveal(dir),
     setEnabled: (dir, enabled) => SkillService.setEnabled(dir, enabled),
@@ -386,6 +395,9 @@ export const api: ChatbotBridge = {
     pickFolder: () => getBridge().skills.pickFolder(),
     pickInstallSource: () => getBridge().skills.pickInstallSource(),
     previewInstall: (path) => getBridge().skills.previewInstall(path),
+    previewRemote: (source) => getBridge().skills.previewRemote(source),
+    installRemote: (source, commit, relPaths) => getBridge().skills.installRemote(source, commit, relPaths),
+    searchSkillsSh: (query) => getBridge().skills.searchSkillsSh(query),
     removeFolder: (dir) => getBridge().skills.removeFolder(dir),
     reveal: (dir) => getBridge().skills.reveal(dir),
     setEnabled: (dir, enabled) => getBridge().skills.setEnabled(dir, enabled),

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api } from "../bridge/client";
-import type { Conflict, InstallPreview, Skill } from "../bridge/mygo";
+import type { Conflict, InstallPreview, RemoteInstallResult, RemotePreview, Skill } from "../bridge/mygo";
 
 interface SkillsState {
   skills: Skill[];
@@ -13,6 +13,8 @@ interface SkillsState {
   setEnabled: (dir: string, enabled: boolean) => Promise<void>;
   previewInstall: (path: string) => Promise<InstallPreview>;
   install: (path: string) => Promise<Skill>;
+  previewRemote: (source: string) => Promise<RemotePreview>;
+  installRemote: (source: string, commit: string, relPaths: string[]) => Promise<RemoteInstallResult>;
   uninstall: (name: string) => Promise<void>;
   addFolder: (dir: string) => Promise<void>;
   removeFolder: (dir: string) => Promise<void>;
@@ -61,6 +63,14 @@ export const useSkillsStore = create<SkillsState>((set, get) => ({
     const skill = await api.skills.install(path);
     await get().hydrate();
     return skill;
+  },
+
+  previewRemote: (source) => api.skills.previewRemote(source),
+
+  installRemote: async (source, commit, relPaths) => {
+    const res = await api.skills.installRemote(source, commit, relPaths);
+    if (res.installed.length > 0) await get().hydrate();
+    return res;
   },
 
   uninstall: async (name: string) => {

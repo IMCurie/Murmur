@@ -1,5 +1,5 @@
 import type { BridgeChannel, ChatbotBridge } from "../bridge/client";
-import type { Conversation, ConversationDetail, MessageDTO, SendRequest } from "../bridge/mygo";
+import type { Conversation, ConversationDetail, MessageDTO, RemoteCandidate, SendRequest, SkillsShResult } from "../bridge/mygo";
 
 const now = Date.now();
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
@@ -294,6 +294,30 @@ function channel<T>(): BridgeChannel<T> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const SKILLS_SH: SkillsShResult[] = [
+  { id: "vercel-labs/agent-skills/vercel-react-best-practices", name: "vercel-react-best-practices", source: "vercel-labs/agent-skills", installs: 990487 },
+  { id: "vercel-labs/agent-skills/vercel-react-native-skills", name: "vercel-react-native-skills", source: "vercel-labs/agent-skills", installs: 311616 },
+  { id: "anthropics/skills/pdf", name: "pdf", source: "anthropics/skills", installs: 154210 },
+  { id: "anthropics/skills/frontend-design", name: "frontend-design", source: "anthropics/skills", installs: 98012 },
+  { id: "vercel-labs/json-render/react", name: "react", source: "vercel-labs/json-render", installs: 23656 },
+  { id: "someone-with-a-very-long-handle/an-equally-long-repository-name/react-testing-library-patterns-and-practices", name: "react-testing-library-patterns-and-practices", source: "someone-with-a-very-long-handle/an-equally-long-repository-name", installs: 7 },
+];
+
+const remoteSkill = (relPath: string, name: string, description: string, files: string[], extra: Partial<RemoteCandidate> = {}): RemoteCandidate => ({
+  relPath,
+  installed: false,
+  preview: { skill: { name, description, dir: "", source: "installed", enabled: true, hasScripts: files.some((f) => f.startsWith("scripts/")) }, files, hasScripts: files.some((f) => f.startsWith("scripts/")) },
+  ...extra,
+});
+
+const DEMO_REPO_SKILLS: RemoteCandidate[] = [
+  remoteSkill("skills/react-best-practices", "vercel-react-best-practices", "React and Next.js performance optimization guidelines from Vercel Engineering.", ["AGENTS.md", "rules/async.md", "rules/bundle.md"], { installed: true }),
+  remoteSkill("skills/react-native-skills", "vercel-react-native-skills", "Best practices for React Native and Expo apps: lists, animations, navigation and native modules.", ["rules/lists.md"]),
+  remoteSkill("skills/deploy-to-vercel", "deploy-to-vercel", "Deploy the current project to Vercel and report the preview URL.", ["scripts/deploy.sh"]),
+  remoteSkill("skills/web-design-guidelines", "web-design-guidelines", "Review UI code against web interface guidelines for accessibility, forms, motion and typography.", []),
+  remoteSkill("skills/broken", "broken", "", [], { error: "skills: invalid skill: description is required" }),
+];
+
 const STREAM_TEXT =
   "Good question. A stutter in a SwiftUI `List` almost always comes from one of three places:\n\n1. **Identity churn.** If `id:` changes on every update, SwiftUI rebuilds rows instead of diffing them.\n2. **Heavy `body`.** Formatting dates or decoding images inside `body` runs on every scroll frame.\n3. **Unbounded images.** Decode thumbnails off the main thread and cache them by size.\n\nStart with Instruments' SwiftUI template and look for rows whose `body` count climbs while you scroll.";
 
@@ -417,13 +441,38 @@ export function createDemoBridge(): ChatbotBridge {
           { name: "system-design", description: "Structured approach to architecture questions: data shape first, then trade-offs.", dir: "~/Library/Application Support/ai-chatbot/skills/system-design", source: "installed", enabled: true, hasScripts: false },
           { name: "pdf", description: "Fill forms, merge, split and extract text from PDF files.", dir: "~/.agents/skills/pdf", source: "linked", enabled: false, hasScripts: true },
           { name: "brand-voice", description: "Rewrite copy in the company's tone of voice.", dir: "~/Library/Application Support/ai-chatbot/skills/brand-voice", source: "installed", enabled: true, hasScripts: false },
+          {
+            name: "vercel-react-best-practices",
+            description: "React and Next.js performance optimization guidelines from Vercel Engineering.",
+            dir: "~/Library/Application Support/ai-chatbot/skills/vercel-react-best-practices",
+            source: "installed",
+            enabled: true,
+            hasScripts: false,
+            origin: { source: "vercel-labs/agent-skills/skills/react-best-practices", url: "https://github.com/vercel-labs/agent-skills/tree/HEAD/skills/react-best-practices", commit: "18e8440f8e9eebe072fe1617bf19af957e942a97" },
+          },
         ],
         conflicts: [],
         linkedDirs: ["~/.agents/skills"],
         installedDir: "~/Library/Application Support/ai-chatbot/skills",
       }),
-      detectFolders: async () => [],
+      detectFolders: async () => ["~/.claude/skills"],
       setEnabled: async () => {},
+      searchSkillsSh: async (q) => {
+        await sleep(250);
+        const t = q.toLowerCase();
+        return SKILLS_SH.filter((r) => r.name.includes(t) || r.source.includes(t));
+      },
+      previewRemote: async (source) => {
+        await sleep(500);
+        const [repo, only] = source.split("@") as [string, string | undefined];
+        const all = DEMO_REPO_SKILLS.filter((c) => !only || c.preview.skill.name === only || c.relPath.endsWith(`/${only}`));
+        if (all.length === 0) throw new Error(`skills: invalid skill: no skill named "${only}" in ${repo}`);
+        return { source, url: `https://github.com/${repo}`, commit: "18e8440f8e9eebe072fe1617bf19af957e942a97", candidates: all };
+      },
+      installRemote: async (_source, _commit, relPaths) => {
+        await sleep(400);
+        return { installed: DEMO_REPO_SKILLS.filter((c) => relPaths.includes(c.relPath)).map((c) => c.preview.skill), failed: [] };
+      },
       previewInstall: async () => ({}) as never,
       install: async () => ({}) as never,
       uninstall: async () => {},
