@@ -150,6 +150,7 @@ async function installE2EBridge(
       };
 
       let activeBranchLeaf = branch1Id;
+      const pinnedIds = new Set<string>();
       const mcpServers: Array<Record<string, unknown>> = [];
 
       const conversations = [
@@ -321,7 +322,13 @@ async function installE2EBridge(
           },
         },
         conversations: {
-          list: async () => ({ items: conversations, nextCursor: "" }),
+          list: async () => ({ items: conversations.filter((c: { id: string }) => !pinnedIds.has(c.id)), nextCursor: "" }),
+          listPinned: async () => conversations.filter((c: { id: string }) => pinnedIds.has(c.id)),
+          setPinned: async (id: string, pinned: boolean) => {
+            if (pinned) pinnedIds.add(id);
+            else pinnedIds.delete(id);
+          },
+          exportMarkdown: async () => "/tmp/chat.md",
           get: async (id: string) => {
             if (id === convBranchId) return buildBranchDetail();
             return {
@@ -598,6 +605,36 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await expect(page.getByText("Branch one response.")).toBeVisible();
     await page.getByRole("button", { name: "Next branch" }).click();
     await expect(page.getByText("Branch two alternate response.")).toBeVisible();
+
+    // Pin the open chat from the header menu; it moves into the Pinned group.
+    await page.getByTestId("chat-actions").click();
+    await page.getByRole("menuitem", { name: "Pin" }).click();
+    await expect(page.getByTestId("sidebar-group-pinned")).toBeVisible();
+
+    // ⌘K opens the command palette; Escape closes it.
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(page.getByTestId("command-palette")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("command-palette")).toHaveCount(0);
+
+    // A temporary chat with instructions sends both with its first message.
+    await page.getByTestId("new-chat-btn").click();
+    await page.getByTestId("temporary-toggle").click();
+    await expect(page.getByTestId("welcome-greeting")).toContainText("Temporary chat");
+    await page.getByTestId("instructions-btn").click();
+    await page.getByTestId("instructions-input").fill("Answer in one line.");
+    await page.getByTestId("instructions-save").click();
+    await page.getByTestId("composer-input").fill("A question I don't want kept");
+    await page.getByTestId("send-btn").click();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const reqs = (window as unknown as { __SENT_REQUESTS__?: Array<{ temporary?: boolean; systemPrompt?: string }> }).__SENT_REQUESTS__ ?? [];
+          const last = reqs[reqs.length - 1];
+          return last ? { temporary: last.temporary, systemPrompt: last.systemPrompt } : null;
+        }),
+      )
+      .toEqual({ temporary: true, systemPrompt: "Answer in one line." });
 
     await page.getByTestId("open-settings-btn").click();
     await expect(page.getByTestId("settings-view")).toBeVisible();

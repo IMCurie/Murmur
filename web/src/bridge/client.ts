@@ -21,6 +21,7 @@ import {
   type Artifact,
   type ArtifactDetail,
   type ArtifactVersion,
+  type Conversation,
   type ConversationChangedEvent,
   type ConversationDetail,
   type ConversationListPage,
@@ -77,8 +78,11 @@ export interface ChatbotBridge {
   };
   conversations: {
     delete(id: string): Promise<void>;
+    exportMarkdown(id: string): Promise<string>;
     get(id: string): Promise<ConversationDetail>;
     list(cursor: string, limit: number): Promise<ConversationListPage>;
+    listPinned(): Promise<Conversation[]>;
+    setPinned(id: string, pinned: boolean): Promise<void>;
     rename(id: string, title: string): Promise<void>;
     search(query: string): Promise<SearchResult[]>;
     switchBranch(id: string, leafID: string): Promise<ConversationDetail>;
@@ -240,8 +244,11 @@ const defaultBridge: ChatbotBridge = {
   },
   conversations: {
     delete: (id) => ConversationService.delete(id),
+    exportMarkdown: (id) => ConversationService.exportMarkdown(id),
     get: (id) => ConversationService.get(id),
     list: (cursor, limit) => ConversationService.list(cursor, limit),
+    listPinned: () => ConversationService.listPinned(),
+    setPinned: (id, pinned) => ConversationService.setPinned(id, pinned),
     rename: (id, title) => ConversationService.rename(id, title),
     search: (query) => ConversationService.search(query),
     switchBranch: (id, leafID) => ConversationService.switchBranch(id, leafID),
@@ -342,8 +349,11 @@ export const api: ChatbotBridge = {
   },
   conversations: {
     delete: (id) => getBridge().conversations.delete(id),
+    exportMarkdown: (id) => getBridge().conversations.exportMarkdown(id),
     get: (id) => getBridge().conversations.get(id),
     list: (cursor, limit) => getBridge().conversations.list(cursor, limit),
+    listPinned: () => getBridge().conversations.listPinned(),
+    setPinned: (id, pinned) => getBridge().conversations.setPinned(id, pinned),
     rename: (id, title) => getBridge().conversations.rename(id, title),
     search: (query) => getBridge().conversations.search(query),
     switchBranch: (id, leafID) => getBridge().conversations.switchBranch(id, leafID),

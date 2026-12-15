@@ -334,8 +334,12 @@ export interface SendRequest {
   model: ModelRef;
   skills?: string[];
   options?: RunOptions;
-  /** Temporary starts a conversation that stays out of history. */
+  /**
+   * Temporary and SystemPrompt set up a new conversation; both are
+   * ignored once it exists.
+   */
   temporary?: boolean;
+  systemPrompt?: string;
 }
 
 export type ServerID = string;

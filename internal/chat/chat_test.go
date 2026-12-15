@@ -1655,6 +1655,7 @@ func TestMCPToolWrappingApprovalAndTruncation(t *testing.T) {
 		Model:          env.model,
 		Options:        chat.RunOptions{DisabledMCPServers: []string{string(serverID)}},
 		Temporary:      true,
+		SystemPrompt:   "Answer in haiku.",
 	})
 	if err != nil {
 		t.Fatalf("start r3: %v", err)
@@ -1665,11 +1666,14 @@ func TestMCPToolWrappingApprovalAndTruncation(t *testing.T) {
 		t.Fatalf("disabled-server run: status=%q err=%v (%s)", msg3.Status, err, msg3.ErrorText)
 	}
 	mgr2.StopAll()
+	if sys := checker.Requests()[0].System; !strings.Contains(sys, "Answer in haiku.") {
+		t.Fatalf("first message should run with the new chat's instructions, system = %q", sys)
+	}
 	if n := len(checker.Requests()); n != 1 {
 		t.Fatalf("temporary chat made %d model requests, want 1 (no title)", n)
 	}
 	conv, err := env.store.GetConversation(ctx, tempID)
-	if err != nil || !conv.Temporary || conv.Title != "" {
+	if err != nil || !conv.Temporary || conv.Title != "" || conv.SystemPrompt != "Answer in haiku." {
 		t.Fatalf("temporary conversation = %+v, %v", conv, err)
 	}
 }

@@ -24,3 +24,35 @@ export function initial(name: string): string {
 export function modelLabel(m: { displayName?: string; ref: { model: string } }): string {
   return m.displayName?.trim() || m.ref.model;
 }
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+/** "just now", "5 minutes ago", "yesterday", "3 weeks ago". */
+export function relativeTime(iso: string, now = Date.now()): string {
+  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
+  const abs = Math.abs(seconds);
+  if (!Number.isFinite(seconds)) return "";
+  if (abs < 45) return "just now";
+  const steps: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+    ["minute", 60],
+    ["hour", 3600],
+    ["day", 86400],
+    ["week", 604800],
+    ["month", 2629800],
+    ["year", 31557600],
+  ];
+  let unit: Intl.RelativeTimeFormatUnit = "minute";
+  let size = 60;
+  for (const [u, s] of steps) {
+    if (abs >= s) [unit, size] = [u, s];
+  }
+  return relative.format(Math.round(seconds / size), unit);
+}
+
+/** "Good morning" before noon, "Good afternoon" until 6pm, then "Good evening". */
+export function greeting(date = new Date()): string {
+  const h = date.getHours();
+  if (h >= 5 && h < 12) return "Good morning";
+  if (h >= 12 && h < 18) return "Good afternoon";
+  return "Good evening";
+}

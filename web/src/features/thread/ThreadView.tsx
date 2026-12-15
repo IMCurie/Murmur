@@ -1,7 +1,7 @@
 import { useChat } from "@ai-sdk/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
-import { Check, ChevronLeft, ChevronRight, Copy, Pencil, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Copy, Ghost, Pencil, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
 import type { BranchSiblings, ConversationDetail, MessageDTO, ModelRef, RunOptions } from "../../bridge/mygo";
@@ -10,11 +10,79 @@ import { generateUUIDv7 } from "../../bridge/uuid";
 import { renderMessagePart } from "../../parts/registry";
 import { extractSources, type ApprovalDecision, type ArtifactPartData } from "../../parts/types";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { disabledServersFor } from "../../stores/chatToolsStore";
 import { useSidebarStore } from "../../stores/sidebarStore";
-import { useUIStore } from "../../stores/uiStore";
+import { useUIStore, type SettingsTab } from "../../stores/uiStore";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
+import { greeting, relativeTime } from "../../ui/format";
 import { Composer, type ComposerSubmitPayload } from "../composer/Composer";
+import { ToolsButton } from "../composer/ToolsButton";
+
+const SUGGESTIONS = [
+  { label: "Explain code", text: "Explain what this code does and point out anything risky:\n\n" },
+  { label: "Summarize a document", text: "Summarize the attached document in five bullet points, then list open questions." },
+  { label: "Draft an email", text: "Draft a short, friendly email to " },
+  { label: "Brainstorm", text: "Give me ten different ideas for " },
+];
+
+/** The empty-chat screen: a greeting, the composer, starters, and recent chats. */
+function Welcome({ composer, onSuggest, temporary }: { composer: ReactNode; onSuggest: (text: string) => void; temporary: boolean }) {
+  const recent = useSidebarStore((s) => s.conversations).slice(0, 3);
+  const selectConversation = useSidebarStore((s) => s.selectConversation);
+  return (
+    <div className="flex w-full max-w-[720px] flex-col items-center">
+      <h1 className="mb-6 text-center text-[28px] font-semibold tracking-[-0.025em] text-fg" data-testid="welcome-greeting">
+        {temporary ? (
+          <span className="inline-flex items-center gap-2.5">
+            <Ghost className="h-7 w-7 text-fg-3" />
+            Temporary chat
+          </span>
+        ) : (
+          greeting()
+        )}
+      </h1>
+      {temporary && (
+        <p className="-mt-3 mb-5 text-center text-[13px] text-fg-3">
+          It won't appear in your history or search, and is deleted when you leave it.
+        </p>
+      )}
+      <div className="w-full">{composer}</div>
+      <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+        {SUGGESTIONS.map((sug) => (
+          <button
+            key={sug.label}
+            type="button"
+            onClick={() => onSuggest(sug.text)}
+            className="focus-ring cursor-default rounded-full px-3 py-1.5 text-[12.5px] text-fg-2 shadow-[0_0_0_0.5px_var(--border-strong)] transition-colors hover:bg-hover hover:text-fg"
+          >
+            {sug.label}
+          </button>
+        ))}
+      </div>
+      {!temporary && recent.length > 0 && (
+        <div className="mt-10 w-full" data-testid="welcome-recent">
+          <div className="mb-2 px-1 text-[12px] font-semibold text-fg-3">Recent chats</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {recent.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => selectConversation(c.id)}
+                className="focus-ring flex min-w-0 cursor-default flex-col gap-1 rounded-[12px] bg-raised px-3.5 py-3 text-left shadow-raised transition-colors hover:bg-elevated dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
+              >
+                <span dir="auto" className="line-clamp-2 text-[13px] font-medium leading-snug text-fg wrap-anywhere">
+                  {c.title || "Untitled"}
+                </span>
+                <span className="text-[11.5px] text-fg-3">{relativeTime(c.updatedAt)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function dtoToUIMessage(dto: MessageDTO): UIMessage {
   return {
@@ -34,9 +102,10 @@ function messageTextContent(msg: UIMessage): string {
 export interface ThreadViewProps {
   conversationId: string;
   isDraft: boolean;
+  onOpenSettings?: (tab?: SettingsTab) => void;
 }
 
-export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
+export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadViewProps) {
   const selectedModel = useSettingsStore((s) => s.selectedModel);
   const settings = useSettingsStore((s) => s.settings);
   const searchKeyConfigured = useSettingsStore((s) => s.searchKeyConfigured);
@@ -44,6 +113,8 @@ export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
   const getModelInfo = useSettingsStore((s) => s.getModelInfo);
 
   const markPersisted = useSidebarStore((s) => s.markPersisted);
+  const temporary = useSidebarStore((s) => s.temporary);
+  const [seed, setSeed] = useState<{ text: string; key: number } | undefined>();
   const loadConversations = useSidebarStore((s) => s.loadConversations);
 
   const openArtifact = useUIStore((s) => s.openArtifact);
@@ -70,6 +141,10 @@ export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
       new ChannelChatTransport({
         getModel: () => selectedModelRef.current,
         getOptions: () => runOptionsRef.current,
+        getNewChat: () => {
+          const { temporary: isTemporary, draftSystemPrompt } = useSidebarStore.getState();
+          return { temporary: isTemporary, systemPrompt: draftSystemPrompt };
+        },
         consumeAllowSession: (approvalId: string) => {
           const had = allowSessionRef.current.has(approvalId);
           allowSessionRef.current.delete(approvalId);
@@ -196,9 +271,11 @@ export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
         return;
       }
       clearError();
+      const off = disabledServersFor(conversationId);
       runOptionsRef.current = {
         webSearch: payload.webSearch || undefined,
         reasoningEffort: payload.reasoningEffort,
+        disabledMCPServers: off.length > 0 ? off : undefined,
       };
       markPersisted(conversationId);
 
@@ -268,6 +345,7 @@ export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
     setEditingMessageId(null);
 
     const parentId = metaById[msg.id]?.parentId ?? (msgIndex > 0 ? messages[msgIndex - 1]?.id : undefined);
+    syncChatTools();
     setMessages(messages.slice(0, msgIndex));
     await sendMessage(
       { text: trimmed },
@@ -280,7 +358,14 @@ export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
     );
   };
 
+  // Tools switched in the Tools popover apply to edits and regenerations too.
+  const syncChatTools = () => {
+    const off = disabledServersFor(conversationId);
+    runOptionsRef.current = { ...runOptionsRef.current, disabledMCPServers: off.length > 0 ? off : undefined };
+  };
+
   const handleRegenerate = async (assistantMessageId: string) => {
+    syncChatTools();
     await regenerate({
       messageId: assistantMessageId,
       body: {
@@ -315,14 +400,16 @@ export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
       onStop={() => {
         void stop();
       }}
+      seed={seed}
+      toolsSlot={<ToolsButton chatId={conversationId} onManage={() => onOpenSettings?.("mcp")} />}
     />
   );
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col bg-main">
       {messages.length === 0 && !hydrating ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-[calc(12vh+5rem)]">
-          <div className="w-full max-w-[720px]">{composer}</div>
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-[12vh]">
+          <Welcome composer={composer} temporary={temporary} onSuggest={(text) => setSeed((prev) => ({ text, key: (prev?.key ?? 0) + 1 }))} />
         </div>
       ) : (
         <>
@@ -476,7 +563,15 @@ export function ThreadView({ conversationId, isDraft }: ThreadViewProps) {
               <div ref={bottomRef} />
             </div>
           </div>
-          <div className="mx-auto w-full max-w-[760px] px-8 pb-5">{composer}</div>
+          <div className="mx-auto w-full max-w-[760px] px-8 pb-5">
+            {composer}
+            {temporary && (
+              <p data-testid="temporary-banner" className="mt-2 flex items-center justify-center gap-1.5 text-[11.5px] text-fg-3">
+                <Ghost className="h-3 w-3" />
+                Temporary chat · not saved to history
+              </p>
+            )}
+          </div>
         </>
       )}
 

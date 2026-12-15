@@ -1,11 +1,28 @@
-import { Check, PanelLeft, Pencil, Search, Settings, SquarePen, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, ChevronRight, MoreHorizontal, PanelLeft, Search, Settings, SquarePen, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { toast } from "sonner";
+import type { Conversation } from "../../bridge/mygo";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { useSidebarStore } from "../../stores/sidebarStore";
 import { useUIStore } from "../../stores/uiStore";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
+import { ContextMenu, ContextMenuPopup, Menu, MenuPopup } from "../../ui/Menu";
+import { ModelIcon } from "../../ui/ProviderIcon";
+import { ConversationMenuItems } from "./chatActions";
+import { buildRows } from "./groups";
+
+const COLLAPSED_KEY = "murmur.sidebar.collapsed";
+
+function loadCollapsed(): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+    return new Set(Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
 
 export interface SidebarProps {
   onOpenSettings: () => void;
@@ -14,6 +31,7 @@ export interface SidebarProps {
 export function Sidebar({ onOpenSettings }: SidebarProps) {
   const {
     conversations,
+    pinned,
     activeConversationId,
     runStates,
     searchQuery,
@@ -22,15 +40,34 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
     selectConversation,
     startNewChat,
     renameConversation,
-    deleteConversation,
     setSearchQuery,
     runSearch,
     loadMore,
   } = useSidebarStore();
 
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
+  const providers = useSettingsStore((s) => s.providers);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  // Grouped against the current time whenever the lists change.
+  const rows = useMemo(() => buildRows(pinned, conversations, new Date(), collapsed), [pinned, conversations, collapsed]);
+  const providerKind = (id: string) => providers.find((p) => p.id === id)?.kind;
+
+  const toggleGroup = (key: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      return next;
+    });
+  };
+
+  const startRename = (conv: Conversation) => {
+    setEditingId(conv.id);
+    setEditingTitle(conv.title || "");
+  };
 
   useEffect(() => {
     if (!searchQuery.trim()) return;
@@ -48,14 +85,6 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
       await renameConversation(id, trimmed);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to rename conversation");
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteConversation(id);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete conversation");
     }
   };
 
@@ -131,24 +160,57 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
             )}
           </div>
         ) : (
+          rows.length === 0 ? (
+            <div className="px-4 py-8 text-center text-[12.5px] text-fg-3">No chats yet</div>
+          ) : (
           <Virtuoso
             style={{ height: "100%" }}
-            data={conversations}
+            data={rows}
             endReached={() => void loadMore()}
-            itemContent={(_index, conv) => {
+            computeItemKey={(_i, row) => (row.kind === "header" ? `h:${row.key}` : `c:${row.conv.id}`)}
+            itemContent={(index, row) => {
+              if (row.kind === "header") {
+                return (
+                  <div className={cn("px-2.5 pb-0.5", index > 0 ? "pt-3" : "pt-1")}>
+                    <button
+                      type="button"
+                      data-testid={`sidebar-group-${row.key}`}
+                      aria-expanded={!row.collapsed}
+                      onClick={() => toggleGroup(row.key)}
+                      className="group/h flex h-6 w-full cursor-default items-center gap-1 rounded-[6px] px-2.5 text-left text-[11.5px] font-semibold text-fg-3 hover:text-fg-2"
+                    >
+                      <span className="truncate">{row.label}</span>
+                      {row.collapsed && <span className="tabular font-normal">{row.count}</span>}
+                      <ChevronRight
+                        className={cn(
+                          "ml-auto h-3 w-3 shrink-0 opacity-0 transition-transform duration-150 group-hover/h:opacity-100",
+                          !row.collapsed && "rotate-90",
+                          row.collapsed && "opacity-100",
+                        )}
+                      />
+                    </button>
+                  </div>
+                );
+              }
+
+              const conv = row.conv;
               const isActive = conv.id === activeConversationId;
               const runState = runStates[conv.id];
               const isRunning = runState === "starting" || runState === "streaming" || runState === "running-tools";
               const needsApproval = runState === "awaiting-approval";
               const isEditing = editingId === conv.id;
+              const items = (
+                <ConversationMenuItems id={conv.id} title={conv.title} pinned={row.pinned} onRename={() => startRename(conv)} />
+              );
 
               return (
                 <div className="px-2.5 py-px">
-                  <div
+                  <ContextMenu.Root>
+                  <ContextMenu.Trigger
                     data-testid={`sidebar-conv-${conv.id}`}
                     data-active={isActive || undefined}
                     className={cn(
-                      "group relative flex h-[30px] items-center rounded-[7px] text-[13px] transition-colors duration-100",
+                      "group relative flex h-[30px] items-center rounded-[7px] text-[13px] transition-colors duration-100 data-[popup-open]:bg-hover",
                       isActive ? "bg-pressed text-fg" : "text-fg/85 hover:bg-hover",
                     )}
                   >
@@ -156,6 +218,7 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                       <div className="flex flex-1 items-center gap-1 px-1">
                         <input
                           autoFocus
+                          aria-label="Chat title"
                           value={editingTitle}
                           onChange={(e) => setEditingTitle(e.target.value)}
                           onBlur={() => void commitRename(conv.id)}
@@ -180,8 +243,17 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                         <button
                           type="button"
                           onClick={() => selectConversation(conv.id)}
-                          className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 pl-2.5 pr-2 text-left group-hover:pr-14"
+                          className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 pl-2.5 pr-2 text-left group-hover:pr-8"
                         >
+                          {conv.model ? (
+                            <ModelIcon
+                              modelId={conv.model.model}
+                              providerKind={providerKind(conv.model.provider)}
+                              className={cn("h-3.5 w-3.5", !isActive && "opacity-70")}
+                            />
+                          ) : (
+                            <span className="h-3.5 w-3.5 shrink-0" />
+                          )}
                           <span dir="auto" title={conv.title || undefined} className="truncate">{conv.title || "Untitled"}</span>
                           {isRunning && (
                             <span
@@ -199,40 +271,25 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                           )}
                         </button>
 
-                        <div className="absolute inset-y-0 right-1 hidden items-center gap-px group-hover:flex">
-                          <button
-                            type="button"
-                            aria-label="Rename conversation"
-                            title="Rename"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingId(conv.id);
-                              setEditingTitle(conv.title || "");
-                            }}
-                            className="rounded-[5px] p-1 text-fg-3 hover:bg-hover hover:text-fg"
+                        <Menu.Root>
+                          <Menu.Trigger
+                            aria-label={`More actions for ${conv.title || "Untitled"}`}
+                            className="absolute right-1 hidden h-6 w-6 cursor-default items-center justify-center rounded-[5px] text-fg-3 hover:bg-hover hover:text-fg group-hover:flex data-[popup-open]:flex data-[popup-open]:bg-hover"
                           >
-                            <Pencil className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Delete conversation"
-                            title="Delete"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleDelete(conv.id);
-                            }}
-                            className="rounded-[5px] p-1 text-fg-3 hover:bg-hover hover:text-danger"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
+                            <MoreHorizontal className="h-3.5 w-3.5" />
+                          </Menu.Trigger>
+                          <MenuPopup className="min-w-[200px]">{items}</MenuPopup>
+                        </Menu.Root>
                       </>
                     )}
-                  </div>
+                  </ContextMenu.Trigger>
+                  <ContextMenuPopup className="min-w-[200px]">{items}</ContextMenuPopup>
+                  </ContextMenu.Root>
                 </div>
               );
             }}
           />
+          )
         )}
       </div>
 

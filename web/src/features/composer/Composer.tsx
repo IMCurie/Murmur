@@ -1,5 +1,5 @@
 import { ArrowUp, ChevronDown, FileText, Globe, Lightbulb, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
 import type { FilePart, ModelInfo } from "../../bridge/mygo";
@@ -21,6 +21,31 @@ export interface ComposerProps {
   disabled?: boolean;
   onSubmit: (payload: ComposerSubmitPayload) => Promise<void> | void;
   onStop: () => void;
+  /** Extra controls after the built-in ones, like the per-chat Tools button. */
+  toolsSlot?: ReactNode;
+  /** Replaces the text and focuses the input whenever `key` changes. */
+  seed?: { text: string; key: number };
+}
+
+function readAsDataURL(f: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error(`Couldn't read ${f.name}`));
+    reader.readAsDataURL(f);
+  });
+}
+
+/** Browser File objects (pasted or dropped without a path) as attachment parts. */
+async function browserFileParts(files: File[]): Promise<FilePart[]> {
+  return Promise.all(
+    files.map(async (f, i) => ({
+      mediaType: f.type || "application/octet-stream",
+      // Screenshots paste as "image.png"; number them so several stay distinguishable.
+      filename: f.name && f.name !== "image.png" ? f.name : `Pasted image ${i + 1}.${(f.type.split("/")[1] ?? "png").replace("jpeg", "jpg")}`,
+      url: await readAsDataURL(f),
+    })),
+  );
 }
 
 export function Composer({
@@ -30,6 +55,8 @@ export function Composer({
   disabled,
   onSubmit,
   onStop,
+  toolsSlot,
+  seed,
 }: ComposerProps) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<FilePart[]>([]);
@@ -38,6 +65,16 @@ export function Composer({
   const [dragActive, setDragActive] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!seed) return;
+    setText(seed.text);
+    const el = textareaRef.current;
+    if (el) {
+      el.focus();
+      el.setSelectionRange(seed.text.length, seed.text.length);
+    }
+  }, [seed]);
 
   const canSearch = Boolean(modelInfo?.caps.nativeWebSearch || hasFallbackSearch);
   const canReason = Boolean(modelInfo?.caps.reasoning);
@@ -99,20 +136,21 @@ export function Composer({
       }
     }
 
-    const browserFiles: FilePart[] = [];
-    for (const f of droppedFiles) {
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result ?? ""));
-        reader.readAsDataURL(f);
-      });
-      browserFiles.push({
-        mediaType: f.type || "application/octet-stream",
-        filename: f.name,
-        url: dataUrl,
-      });
+    try {
+      validateAndAppendFiles(await browserFileParts(droppedFiles));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add dropped files");
     }
-    validateAndAppendFiles(browserFiles);
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const pasted = Array.from(e.clipboardData.files);
+    if (pasted.length === 0) return;
+    // Files on the clipboard become attachments; plain text still pastes normally.
+    e.preventDefault();
+    browserFileParts(pasted)
+      .then(validateAndAppendFiles)
+      .catch((err) => toast.error(err instanceof Error ? err.message : "Failed to attach pasted files"));
   };
 
   const submitCurrent = async () => {
@@ -184,6 +222,7 @@ export function Composer({
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
         placeholder="Ask anything"
         rows={1}
         disabled={disabled}
@@ -242,6 +281,7 @@ export function Composer({
               </MenuPopup>
             </Menu.Root>
           )}
+          {toolsSlot}
         </div>
 
         {isStreaming ? (

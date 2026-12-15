@@ -62,8 +62,10 @@ type StartRequest struct {
 	Model          domain.ModelRef       `json:"model"`
 	Skills         []domain.SkillName    `json:"skills,omitempty"`
 	Options        RunOptions            `json:"options,omitempty"`
-	// Temporary marks a new conversation as temporary; ignored once it exists.
-	Temporary bool `json:"temporary,omitempty"`
+	// Temporary and SystemPrompt set up a new conversation; both are
+	// ignored once it exists.
+	Temporary    bool   `json:"temporary,omitempty"`
+	SystemPrompt string `json:"systemPrompt,omitempty"`
 }
 
 var (

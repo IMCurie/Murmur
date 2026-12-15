@@ -23,12 +23,17 @@ interface UIState {
   activeArtifact: ActiveArtifactTarget | null;
   activeMCPApp: ActiveMCPAppTarget | null;
   settingsTab: SettingsTab;
+  /** A chat waiting for delete confirmation. */
+  pendingDelete: { id: string; title: string } | null;
+  commandPaletteOpen: boolean;
   toggleSidebar: () => void;
   toggleArtifact: () => void;
   openArtifact: (target: ActiveArtifactTarget) => void;
   openMCPApp: (target: ActiveMCPAppTarget) => void;
   closeArtifact: () => void;
   setSettingsTab: (tab: SettingsTab) => void;
+  confirmDelete: (target: { id: string; title: string } | null) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -37,6 +42,8 @@ export const useUIStore = create<UIState>((set) => ({
   activeArtifact: null,
   activeMCPApp: null,
   settingsTab: "providers",
+  pendingDelete: null,
+  commandPaletteOpen: false,
 
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   toggleArtifact: () => set((s) => ({ artifactOpen: !s.artifactOpen })),
@@ -44,4 +51,6 @@ export const useUIStore = create<UIState>((set) => ({
   openMCPApp: (target) => set({ activeMCPApp: target, activeArtifact: null, artifactOpen: true }),
   closeArtifact: () => set({ artifactOpen: false }),
   setSettingsTab: (tab) => set({ settingsTab: tab }),
+  confirmDelete: (target) => set({ pendingDelete: target }),
+  setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
 }));
