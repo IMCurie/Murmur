@@ -370,6 +370,7 @@ async function installE2EBridge(
           delete: async () => {},
           validate: async () => {},
           setModelEnabled: async () => {},
+          setModelsEnabled: async () => {},
         },
         mcp: {
           list: async () => mcpServers,
@@ -556,6 +557,12 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
       await page.getByTestId(`settings-tab-${tab}`).click();
       await expect(page.getByTestId(`settings-panel-${tab}`)).toBeVisible();
     }
+
+    await page.getByTestId("settings-tab-models").click();
+    await page.getByTestId("models-search").fill("haiku");
+    await expect(page.getByTestId("model-row-claude-haiku-4-5")).toBeVisible();
+    await expect(page.getByTestId("model-row-claude-sonnet-4-6")).toHaveCount(0);
+    await page.getByTestId("models-search").fill("");
 
     await page.getByTestId("settings-tab-mcp").click();
     await page

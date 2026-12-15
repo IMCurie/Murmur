@@ -389,6 +389,8 @@ export const ProviderService = {
   listModels: bind<[string, boolean], ModelInfo[]>("ProviderService.ListModels", (id: string, refresh: boolean) => [id, refresh]),
   save: bind<[SaveProviderInput], ProviderDTO>("ProviderService.Save", (input: SaveProviderInput) => [input]),
   setModelEnabled: bind<[string, string, boolean], void>("ProviderService.SetModelEnabled", (providerID: string, modelID: string, enabled: boolean) => [providerID, modelID, enabled]),
+  /** SetModelsEnabled enables or disables many models of one provider at once. */
+  setModelsEnabled: bind<[string, string[], boolean], void>("ProviderService.SetModelsEnabled", (providerID: string, modelIDs: string[], enabled: boolean) => [providerID, modelIDs, enabled]),
   validate: bind<[string], void>("ProviderService.Validate", (id: string) => [id]),
 } as const;
 

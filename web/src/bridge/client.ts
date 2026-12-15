@@ -86,6 +86,7 @@ export interface ChatbotBridge {
     listModels(id: string, refresh: boolean): Promise<ModelInfo[]>;
     save(input: SaveProviderInput): Promise<ProviderDTO>;
     setModelEnabled(providerID: string, modelID: string, enabled: boolean): Promise<void>;
+    setModelsEnabled(providerID: string, modelIDs: string[], enabled: boolean): Promise<void>;
     validate(id: string): Promise<void>;
   };
   mcp: {
@@ -245,6 +246,8 @@ const defaultBridge: ChatbotBridge = {
     save: (input) => ProviderService.save(input),
     setModelEnabled: (providerID, modelID, enabled) =>
       ProviderService.setModelEnabled(providerID, modelID, enabled),
+    setModelsEnabled: (providerID, modelIDs, enabled) =>
+      ProviderService.setModelsEnabled(providerID, modelIDs, enabled),
     validate: (id) => ProviderService.validate(id),
   },
   mcp: {
@@ -341,6 +344,8 @@ export const api: ChatbotBridge = {
     save: (input) => getBridge().providers.save(input),
     setModelEnabled: (providerID, modelID, enabled) =>
       getBridge().providers.setModelEnabled(providerID, modelID, enabled),
+    setModelsEnabled: (providerID, modelIDs, enabled) =>
+      getBridge().providers.setModelsEnabled(providerID, modelIDs, enabled),
     validate: (id) => getBridge().providers.validate(id),
   },
   mcp: {
