@@ -29,6 +29,9 @@ type SaveProviderInput struct {
 	APIKey  *string           `json:"apiKey,omitempty"`
 }
 
+// autoEnableModelLimit is the largest first fetch whose models are all enabled.
+const autoEnableModelLimit = 20
+
 type ProviderService struct {
 	rt *Runtime
 }
@@ -198,10 +201,16 @@ func (s *ProviderService) ListModels(ctx context.Context, id string, refresh boo
 	for _, m := range existing {
 		existingEnabled[m.Ref.Model] = m.Enabled
 	}
+	// Known models keep their flag. New models start enabled only on a
+	// provider's first fetch of a short list; aggregators like OpenRouter
+	// return hundreds, and enabling them all floods the model picker.
+	enableNew := len(existing) == 0 && len(fetched) <= autoEnableModelLimit
 	for i := range fetched {
 		fetched[i].Ref.Provider = pid
 		if prev, ok := existingEnabled[fetched[i].Ref.Model]; ok {
 			fetched[i].Enabled = prev
+		} else {
+			fetched[i].Enabled = enableNew
 		}
 	}
 
@@ -230,6 +239,22 @@ func (s *ProviderService) SetModelEnabled(ctx context.Context, providerID, model
 		return errors.New("provider: model id is required")
 	}
 	if err := s.rt.store.SetModelEnabled(ctx, domain.ModelRef{Provider: pid, Model: mid}, enabled); err != nil {
+		return err
+	}
+	s.rt.broadcastModelsChanged(string(pid))
+	return nil
+}
+
+// SetModelsEnabled enables or disables many models of one provider at once.
+func (s *ProviderService) SetModelsEnabled(ctx context.Context, providerID string, modelIDs []string, enabled bool) error {
+	pid, err := domain.ParseProviderID(strings.TrimSpace(providerID))
+	if err != nil {
+		return err
+	}
+	if len(modelIDs) == 0 {
+		return nil
+	}
+	if err := s.rt.store.SetModelsEnabled(ctx, pid, modelIDs, enabled); err != nil {
 		return err
 	}
 	s.rt.broadcastModelsChanged(string(pid))

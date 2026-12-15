@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { ChevronLeft, MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { Menu, MenuPopup, menuItemClass } from "./Menu";
@@ -17,11 +17,37 @@ export const formLabelClass = "block space-y-1 text-[12.5px] text-fg-3";
 export const dangerItemClass = cn(menuItemClass, "text-danger data-[highlighted]:bg-danger");
 
 /** macOS System Settings building blocks: a page header, and inset groups of hairline-separated rows. */
-export function SettingsHeader({ title, action }: { title: string; action?: ReactNode }) {
+export function SettingsHeader({
+  title,
+  action,
+  icon,
+  onBack,
+  backLabel,
+}: {
+  title: ReactNode;
+  action?: ReactNode;
+  icon?: ReactNode;
+  /** Drill-in pages show a back chevron, as System Settings does for a selected item. */
+  onBack?: () => void;
+  backLabel?: string;
+}) {
   return (
     <div className="mb-5">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="focus-ring -ml-1.5 mb-1.5 flex h-6 cursor-default items-center gap-0.5 rounded-[6px] pl-0.5 pr-2 text-[12.5px] font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          {backLabel ?? "Back"}
+        </button>
+      )}
       <div className="flex items-start justify-between gap-4">
-        <h2 className="min-w-0 text-[20px] font-semibold tracking-[-0.022em] text-fg">{title}</h2>
+        <h2 className="flex min-w-0 items-center gap-2.5 text-[20px] font-semibold tracking-[-0.022em] text-fg">
+          {icon}
+          <span className="min-w-0 truncate">{title}</span>
+        </h2>
         {action && <div className="flex shrink-0 items-center gap-1.5 pt-0.5">{action}</div>}
       </div>
     </div>

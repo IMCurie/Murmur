@@ -233,6 +233,42 @@ const openaiModels = [
   { ref: { provider: "openai", model: "gpt-6" }, displayName: "GPT-6", contextWindow: 400000, caps: { vision: true, pdf: true, reasoning: true, tools: true, nativeWebSearch: true }, enabled: true },
 ];
 
+/** An OpenRouter-sized catalog: hundreds of models across vendors, a few enabled. */
+const OPENROUTER_FAMILIES: Array<[string, string, string[]]> = [
+  ["anthropic", "Anthropic", ["claude-opus-5.5", "claude-sonnet-5.5", "claude-haiku-5.5", "claude-opus-4.5", "claude-sonnet-4.5", "claude-haiku-4.5", "claude-3.7-sonnet"]],
+  ["openai", "OpenAI", ["gpt-6", "gpt-5.1", "gpt-5.1-mini", "gpt-5-nano", "o4-mini", "o3", "gpt-4.1", "gpt-oss-120b", "gpt-oss-20b"]],
+  ["google", "Google", ["gemini-3-pro", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemma-3-27b-it", "gemma-3-12b-it"]],
+  ["deepseek", "DeepSeek", ["deepseek-v3.2", "deepseek-r1", "deepseek-chat-v3.1", "deepseek-r1-distill-llama-70b"]],
+  ["qwen", "Qwen", ["qwen3-max", "qwen3-235b-a22b", "qwen3-coder", "qwen3-30b-a3b", "qwen-2.5-72b-instruct", "qwq-32b"]],
+  ["meta-llama", "Meta", ["llama-4-maverick", "llama-4-scout", "llama-3.3-70b-instruct", "llama-3.1-405b-instruct", "llama-3.1-8b-instruct"]],
+  ["mistralai", "Mistral", ["mistral-large-2411", "mistral-medium-3.1", "devstral-medium", "codestral-2508", "ministral-8b", "pixtral-large-2411"]],
+  ["x-ai", "xAI", ["grok-4", "grok-4-fast", "grok-code-fast-1", "grok-3-mini"]],
+  ["moonshotai", "MoonshotAI", ["kimi-k2", "kimi-k2-thinking", "kimi-dev-72b"]],
+  ["z-ai", "Z.AI", ["glm-4.6", "glm-4.5", "glm-4.5-air"]],
+  ["cohere", "Cohere", ["command-a", "command-r-plus-08-2024"]],
+  ["perplexity", "Perplexity", ["sonar-pro", "sonar-reasoning-pro", "sonar-deep-research"]],
+  ["nvidia", "NVIDIA", ["llama-3.3-nemotron-super-49b-v1.5", "nemotron-nano-9b-v2"]],
+  ["minimax", "MiniMax", ["minimax-m2", "minimax-m1"]],
+  ["amazon", "Amazon", ["nova-premier-v1", "nova-pro-v1", "nova-lite-v1"]],
+  ["nousresearch", "Nous", ["hermes-4-405b", "hermes-4-70b"]],
+];
+
+export const openrouterModels = OPENROUTER_FAMILIES.flatMap(([prefix, vendor, ids]) =>
+  ids.flatMap((id) =>
+    ["", ":free", ":nitro"].map((variant) => {
+      const model = `${prefix}/${id}${variant}`;
+      const pretty = id.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      return {
+        ref: { provider: "openrouter", model },
+        displayName: `${vendor}: ${pretty}${variant ? ` (${variant.slice(1)})` : ""}`,
+        contextWindow: [32768, 131072, 200000, 1048576][id.length % 4]!,
+        caps: { vision: id.length % 3 !== 0, pdf: false, reasoning: /o\d|r1|thinking|opus|sonnet|pro|gpt-5|grok-4/.test(id), tools: true, nativeWebSearch: false },
+        enabled: variant === "" && ["claude-haiku-4.5", "gpt-5.1-mini", "gemini-2.5-flash"].includes(id),
+      };
+    }),
+  ),
+);
+
 function channel<T>(): BridgeChannel<T> {
   let closed = false;
   const ch: BridgeChannel<T> & { push(v: T): void } = {
@@ -314,13 +350,16 @@ export function createDemoBridge(): ChatbotBridge {
       list: async () => [
         { id: "anthropic", kind: "anthropic", name: "Anthropic", hasKey: true },
         { id: "openai", kind: "openai", name: "OpenAI", hasKey: true },
+        { id: "openrouter", kind: "openrouter", name: "OpenRouter", hasKey: true },
         { id: "ollama", kind: "ollama", name: "Ollama", baseURL: "http://localhost:11434", hasKey: false },
       ],
-      listModels: async (id) => (id === "anthropic" ? enabledModels : id === "openai" ? openaiModels : []) as never,
+      listModels: async (id) =>
+        (id === "anthropic" ? enabledModels : id === "openai" ? openaiModels : id === "openrouter" ? openrouterModels : []) as never,
       save: async (input) => ({ ...(input as object), hasKey: true }) as never,
       delete: async () => {},
       validate: async () => {},
       setModelEnabled: async () => {},
+      setModelsEnabled: async () => {},
     },
     mcp: {
       list: async () =>

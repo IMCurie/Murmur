@@ -30,6 +30,7 @@ interface SettingsState {
   deleteProvider: (id: string) => Promise<void>;
   validateProvider: (id: string) => Promise<void>;
   setModelEnabled: (providerId: string, modelId: string, enabled: boolean) => Promise<void>;
+  setModelsEnabled: (providerId: string, modelIds: string[], enabled: boolean) => Promise<void>;
   updateSettings: (input: UpdateSettingsInput) => Promise<void>;
   setSelectedModel: (ref: ModelRef | null) => void;
   getAllEnabledModels: () => ModelInfo[];
@@ -38,6 +39,27 @@ interface SettingsState {
 
 function modelRefEqual(a?: ModelRef | null, b?: ModelRef | null): boolean {
   return !!a && !!b && a.provider === b.provider && a.model === b.model;
+}
+
+/** Flips models' enabled flags locally and keeps the selected model valid. */
+function applyEnabled(
+  state: Pick<SettingsState, "modelsByProvider" | "selectedModel">,
+  providerId: string,
+  modelIds: Set<string>,
+  enabled: boolean,
+): Pick<SettingsState, "modelsByProvider" | "selectedModel"> {
+  const list = (state.modelsByProvider[providerId] ?? []).map((m) =>
+    modelIds.has(m.ref.model) ? { ...m, enabled } : m,
+  );
+  const nextMap = { ...state.modelsByProvider, [providerId]: list };
+  const allEnabled = Object.values(nextMap).flat().filter((m) => m.enabled);
+  let nextSelected = state.selectedModel;
+  if (!enabled && nextSelected?.provider === providerId && modelIds.has(nextSelected.model)) {
+    nextSelected = allEnabled[0]?.ref ?? null;
+  } else if (!nextSelected && enabled) {
+    nextSelected = allEnabled[0]?.ref ?? null;
+  }
+  return { modelsByProvider: nextMap, selectedModel: nextSelected };
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -157,20 +179,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setModelEnabled: async (providerId: string, modelId: string, enabled: boolean) => {
     await api.providers.setModelEnabled(providerId, modelId, enabled);
-    set((state) => {
-      const list = (state.modelsByProvider[providerId] ?? []).map((m) =>
-        m.ref.model === modelId ? { ...m, enabled } : m,
-      );
-      const nextMap = { ...state.modelsByProvider, [providerId]: list };
-      const allEnabled = Object.values(nextMap).flat().filter((m) => m.enabled);
-      let nextSelected = state.selectedModel;
-      if (!enabled && nextSelected && nextSelected.provider === providerId && nextSelected.model === modelId) {
-        nextSelected = allEnabled[0]?.ref ?? null;
-      } else if (!nextSelected && enabled) {
-        nextSelected = { provider: providerId, model: modelId };
-      }
-      return { modelsByProvider: nextMap, selectedModel: nextSelected };
-    });
+    set((state) => applyEnabled(state, providerId, new Set([modelId]), enabled));
+  },
+
+  setModelsEnabled: async (providerId: string, modelIds: string[], enabled: boolean) => {
+    if (modelIds.length === 0) return;
+    await api.providers.setModelsEnabled(providerId, modelIds, enabled);
+    set((state) => applyEnabled(state, providerId, new Set(modelIds), enabled));
   },
 
   updateSettings: async (input: UpdateSettingsInput) => {

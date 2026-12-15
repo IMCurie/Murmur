@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -418,6 +419,66 @@ func TestProviderServiceNeverLeaksKeyAndRefreshesModels(t *testing.T) {
 	}
 	if has, _ := rt.secrets.Has(secrets.ProviderKey("anthropic")); has {
 		t.Fatalf("expected provider key to be deleted from secrets store")
+	}
+}
+
+func TestProviderServiceNewModelDefaultsAndBulkEnable(t *testing.T) {
+	adapter := &scriptAdapter{}
+	rt, _ := newTestRuntime(t, func(o *RuntimeOptions) {
+		o.AdapterFactory = func(_ domain.ProviderConfig, _ string) (provider.Adapter, error) {
+			return adapter, nil
+		}
+	})
+	ctx := context.Background()
+	key := "sk-test"
+	for _, id := range []string{"small", "big"} {
+		if _, err := rt.Provider.Save(ctx, SaveProviderInput{ID: id, Kind: "openai-compatible", Name: id, BaseURL: "http://localhost:1", APIKey: &key}); err != nil {
+			t.Fatalf("Save %s: %v", id, err)
+		}
+	}
+	makeModels := func(provider domain.ProviderID, n int, prefix string) []domain.ModelInfo {
+		out := make([]domain.ModelInfo, n)
+		for i := range out {
+			out[i] = domain.ModelInfo{Ref: domain.ModelRef{Provider: provider, Model: fmt.Sprintf("%s-%03d", prefix, i)}, Enabled: true}
+		}
+		return out
+	}
+	enabledCount := func(models []domain.ModelInfo) int {
+		n := 0
+		for _, m := range models {
+			if m.Enabled {
+				n++
+			}
+		}
+		return n
+	}
+
+	// A short first fetch enables everything.
+	adapter.models = makeModels("small", 3, "m")
+	got, err := rt.Provider.ListModels(ctx, "small", true)
+	if err != nil || enabledCount(got) != 3 {
+		t.Fatalf("small first fetch: enabled=%d err=%v", enabledCount(got), err)
+	}
+	// Models discovered on a later fetch start disabled.
+	adapter.models = append(makeModels("small", 3, "m"), makeModels("small", 1, "new")...)
+	got, err = rt.Provider.ListModels(ctx, "small", true)
+	if err != nil || enabledCount(got) != 3 || len(got) != 4 {
+		t.Fatalf("small refetch: len=%d enabled=%d err=%v", len(got), enabledCount(got), err)
+	}
+
+	// A long first fetch (aggregators) enables nothing.
+	adapter.models = makeModels("big", autoEnableModelLimit+1, "m")
+	got, err = rt.Provider.ListModels(ctx, "big", true)
+	if err != nil || enabledCount(got) != 0 {
+		t.Fatalf("big first fetch: enabled=%d err=%v", enabledCount(got), err)
+	}
+
+	if err := rt.Provider.SetModelsEnabled(ctx, "big", []string{"m-000", "m-001", "missing"}, true); err != nil {
+		t.Fatalf("SetModelsEnabled: %v", err)
+	}
+	got, _ = rt.Provider.ListModels(ctx, "big", false)
+	if enabledCount(got) != 2 {
+		t.Fatalf("after bulk enable: enabled=%d", enabledCount(got))
 	}
 }
 

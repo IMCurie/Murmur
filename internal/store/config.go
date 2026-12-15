@@ -259,6 +259,30 @@ func (s *Store) SetModelEnabled(ctx context.Context, ref domain.ModelRef, enable
 	})
 }
 
+// SetModelsEnabled flips the enabled flag of many models of one provider in a
+// single transaction. Unknown model IDs are ignored.
+func (s *Store) SetModelsEnabled(ctx context.Context, providerID domain.ProviderID, modelIDs []string, enabled bool) error {
+	if err := providerID.Validate(); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidInput, err)
+	}
+	return s.withWriteTx(ctx, func(tx *sql.Tx) error {
+		stmt, err := tx.PrepareContext(ctx, `UPDATE models SET enabled = ? WHERE provider_id = ? AND model = ?`)
+		if err != nil {
+			return fmt.Errorf("store: prepare set models enabled: %w", err)
+		}
+		defer stmt.Close()
+		for _, id := range modelIDs {
+			if strings.TrimSpace(id) == "" {
+				continue
+			}
+			if _, err := stmt.ExecContext(ctx, boolToInt(enabled), string(providerID), id); err != nil {
+				return fmt.Errorf("store: set models enabled: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
 func (s *Store) SaveMCPServer(ctx context.Context, srv domain.MCPServer) error {
 	if err := srv.ID.Validate(); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidInput, err)
