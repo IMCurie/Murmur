@@ -375,7 +375,7 @@ async function installE2EBridge(
         mcp: {
           list: async () => mcpServers,
           listToolPolicies: async () => [],
-          detectImports: async () => [],
+          detectImports: async () => [{ source: "Claude Desktop", path: "/tmp/claude_desktop_config.json", serverCount: 2 }],
           previewImport: async (raw: string) => {
             const parsed = JSON.parse(raw) as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string> }> };
             return Object.entries(parsed.mcpServers ?? {}).map(([name, cfg]) => ({
@@ -402,12 +402,28 @@ async function installE2EBridge(
             }
             return items;
           },
-          save: async (s: unknown) => s,
+          save: async (s: { id: string; name: string; enabled: boolean; transport: unknown }) => {
+            (window as unknown as { __SAVED_MCP__?: unknown[] }).__SAVED_MCP__ = [
+              ...((window as unknown as { __SAVED_MCP__?: unknown[] }).__SAVED_MCP__ ?? []),
+              s,
+            ];
+            const existing = mcpServers.findIndex((m) => (m.server as { id: string }).id === s.id);
+            const entry = {
+              server: s,
+              status: { serverId: s.id, state: "ready", toolCount: 2, updatedAt: new Date().toISOString() },
+              toolCount: 2,
+              tools: [],
+            };
+            if (existing >= 0) mcpServers[existing] = entry;
+            else mcpServers.push(entry);
+            return s;
+          },
           delete: async () => {},
           reconnect: async () => {},
           logs: async () => ["server started"],
           setToolPolicy: async () => {},
           startOAuth: async () => "https://example.com/oauth",
+          test: async (input: unknown) => ({ tools: [{ name: "search", qualifiedName: "mcp__demo__search", description: "Search the web", serverId: (input as { id: string }).id, serverName: "Demo", inputSchema: {} }, { name: "extract", qualifiedName: "mcp__demo__extract", description: "Extract page content", serverId: (input as { id: string }).id, serverName: "Demo", inputSchema: {} }], needsAuth: false }) as never,
           callTool: async () => ({ ok: true }),
           readResource: async () => ({ uri: "ui://demo", text: "<div>App</div>" }),
         },
@@ -565,6 +581,41 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await page.getByTestId("models-search").fill("");
 
     await page.getByTestId("settings-tab-mcp").click();
+
+    // Add a remote server by hand, with an auth header, and test it before saving.
+    await page.getByTestId("mcp-add-btn").click();
+    await expect(page.getByRole("menuitem", { name: /From Claude Desktop/ })).toBeVisible();
+    await page.getByTestId("mcp-add-manual").click();
+    await page.getByRole("radio", { name: "Streamable HTTP" }).click();
+    await page.getByTestId("mcp-name-input").fill("Tavily Search");
+    await expect(page.getByTestId("mcp-id-input")).toHaveValue("tavily-search");
+    await page.getByTestId("mcp-url-input").fill("https://mcp.tavily.com/mcp/");
+    await page.getByRole("radio", { name: "Headers" }).click();
+    await page.getByLabel("Bearer … 1").fill("Bearer tvly-secret");
+    await page.getByTestId("mcp-test-btn").click();
+    await expect(page.getByTestId("mcp-test-result")).toContainText("extract");
+    await page.getByTestId("mcp-save-btn").click();
+    await expect(page.getByTestId("mcp-server-tavily-search")).toBeVisible();
+    const saved = await page.evaluate(() => (window as unknown as { __SAVED_MCP__?: unknown[] }).__SAVED_MCP__ ?? []);
+    expect(saved).toContainEqual({
+      id: "tavily-search",
+      name: "Tavily Search",
+      enabled: true,
+      autoApprove: false,
+      transport: { kind: "http", url: "https://mcp.tavily.com/mcp/", auth: { kind: "headers", headers: { Authorization: "Bearer tvly-secret" } } },
+    });
+
+    // A pasted command line is split into command and arguments.
+    await page.getByTestId("mcp-add-btn").click();
+    await page.getByTestId("mcp-add-manual").click();
+    await page.getByTestId("mcp-command-input").fill("npx -y @modelcontextprotocol/server-memory");
+    await page.getByTestId("mcp-command-input").blur();
+    await expect(page.getByTestId("mcp-command-input")).toHaveValue("npx");
+    await expect(page.getByTestId("mcp-args-input")).toHaveValue("-y\n@modelcontextprotocol/server-memory");
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await page.getByTestId("mcp-add-btn").click();
+    await page.getByTestId("mcp-add-json").click();
     await page
       .getByTestId("mcp-import-json-input")
       .fill(

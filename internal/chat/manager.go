@@ -629,6 +629,9 @@ func (m *RunManager) loadToolPolicies(ctx context.Context) (map[string]domain.Ap
 	for _, p := range list {
 		policies[p.Tool] = p.Mode
 	}
+	if m.mcp != nil {
+		policies = m.mcp.WithServerApprovals(policies)
+	}
 	return policies, nil
 }
 

@@ -397,6 +397,7 @@ export function createDemoBridge(): ChatbotBridge {
       logs: async () => ["[filesystem] Secure MCP Filesystem Server running on stdio", "[filesystem] Allowed directories: ~/code"],
       setToolPolicy: async () => {},
       startOAuth: async () => "https://example.com/oauth",
+      test: async (input: unknown) => ({ tools: [{ name: "search", qualifiedName: "mcp__demo__search", description: "Search the web", serverId: (input as { id: string }).id, serverName: "Demo", inputSchema: {} }, { name: "extract", qualifiedName: "mcp__demo__extract", description: "Extract page content", serverId: (input as { id: string }).id, serverName: "Demo", inputSchema: {} }], needsAuth: false }) as never,
       callTool: async () => ({}),
       readResource: async (_s, uri) => ({ uri, text: "" }),
     },

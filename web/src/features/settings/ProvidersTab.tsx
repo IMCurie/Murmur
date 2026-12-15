@@ -1,5 +1,5 @@
 import { CheckCircle2, ChevronRight, Eye, EyeOff, Plus, Trash2, XCircle } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { ProviderDTO, ProviderKind } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -12,6 +12,7 @@ import { ProviderIcon } from "../../ui/ProviderIcon";
 import {
   codeInputProps,
   dangerItemClass,
+  Field,
   formInputClass,
   Group,
   GroupBody,
@@ -393,24 +394,4 @@ function CheckResult({ check }: { check: Check }) {
       </span>
     );
   return null;
-}
-
-export function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <label className="block min-w-0 space-y-1 text-[12.5px]">
-      <span className="font-medium text-fg-2">{label}</span>
-      {children}
-      {error ? <span className="block text-[11.5px] text-danger">{error}</span> : hint && <span className="block text-[11.5px] text-fg-3">{hint}</span>}
-    </label>
-  );
 }

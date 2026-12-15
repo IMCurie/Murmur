@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -163,6 +164,9 @@ type Manager struct {
 
 	mu      sync.RWMutex
 	servers map[domain.ServerID]*serverEntry
+	// autoApprove holds the servers whose tools run without asking. It lives
+	// apart from the entries so flipping it doesn't reconnect the server.
+	autoApprove map[domain.ServerID]bool
 
 	catalogMu sync.Mutex
 	catalog   atomic.Pointer[toolCatalog]
@@ -224,6 +228,12 @@ func (m *Manager) syncServersLocked(servers []domain.MCPServer) error {
 	var toStart []*serverEntry
 
 	m.mu.Lock()
+	m.autoApprove = make(map[domain.ServerID]bool, len(desired))
+	for id, cfg := range desired {
+		if cfg.AutoApprove {
+			m.autoApprove[id] = true
+		}
+	}
 	for id, existing := range m.servers {
 		next, keep := desired[id]
 		if !keep {
@@ -399,6 +409,63 @@ func (m *Manager) Logs(serverID domain.ServerID) []string {
 		return nil
 	}
 	return entry.logs.Lines()
+}
+
+// ProbeResult is what a one-off connection to an unsaved config found.
+type ProbeResult struct {
+	Tools     []ToolInfo `json:"tools"`
+	NeedsAuth bool       `json:"needsAuth"`
+	Error     string     `json:"error,omitempty"`
+	// Logs holds the server's stderr, which usually explains a stdio failure.
+	Logs []string `json:"logs,omitempty"`
+}
+
+// Probe connects to cfg once, lists its tools and disconnects, without
+// touching the running servers. Connection failures are reported in the
+// result rather than as an error, so the caller can show them inline.
+func (m *Manager) Probe(ctx context.Context, cfg domain.MCPServer) (ProbeResult, error) {
+	if err := validateMCPServer(cfg); err != nil {
+		return ProbeResult{}, err
+	}
+	entry := newServerEntry(cloneMCPServer(cfg), m.opts.LogCapacity)
+	session, tools, tracker, err := m.connectOnce(ctx, entry)
+	res := ProbeResult{Tools: tools}
+	if session != nil {
+		_ = session.Close()
+	}
+	if err != nil {
+		res.Error = err.Error()
+		res.NeedsAuth = errors.Is(err, ErrAuthRequired) || (tracker != nil && tracker.sawUnauthorized())
+	}
+	if res.Tools == nil {
+		res.Tools = []ToolInfo{}
+	}
+	res.Logs = entry.logs.Lines()
+	return res, nil
+}
+
+// WithServerApprovals returns a copy of policies in which every tool of an
+// auto-approve server that has no policy of its own is set to "auto".
+func (m *Manager) WithServerApprovals(policies map[string]domain.ApprovalMode) map[string]domain.ApprovalMode {
+	out := maps.Clone(policies)
+	if out == nil {
+		out = make(map[string]domain.ApprovalMode)
+	}
+	m.mu.RLock()
+	auto := maps.Clone(m.autoApprove)
+	m.mu.RUnlock()
+	if len(auto) == 0 {
+		return out
+	}
+	for _, t := range m.ToolsSnapshot() {
+		if !auto[t.ServerID] {
+			continue
+		}
+		if _, ok := out[t.QualifiedName]; !ok {
+			out[t.QualifiedName] = domain.ApprovalAuto
+		}
+	}
+	return out
 }
 
 func (m *Manager) ToolsSnapshot() []ToolInfo {
@@ -680,6 +747,7 @@ func (m *Manager) connectOnce(ctx context.Context, entry *serverEntry) (*sdkmcp.
 	case *domain.StdioTransport:
 		cmd := exec.Command(t.Command, t.Args...)
 		cmd.Env = shellenv.Environ(m.opts.BaseEnv, t.Env)
+		cmd.Dir = expandHome(t.Cwd)
 		cmd.Stderr = entry.logs
 		transport = &sdkmcp.CommandTransport{
 			Command:           cmd,
@@ -702,6 +770,14 @@ func (m *Manager) connectOnce(ctx context.Context, entry *serverEntry) (*sdkmcp.
 			base:    baseRT,
 			headers: headers,
 			tracker: tracker,
+		}
+
+		if t.SSE {
+			transport = &sdkmcp.SSEClientTransport{
+				Endpoint:   t.URL,
+				HTTPClient: &clientCopy,
+			}
+			break
 		}
 
 		streamable := &sdkmcp.StreamableClientTransport{
@@ -926,9 +1002,10 @@ func validateMCPServer(srv domain.MCPServer) error {
 
 func cloneMCPServer(srv domain.MCPServer) domain.MCPServer {
 	cp := domain.MCPServer{
-		ID:      srv.ID,
-		Name:    srv.Name,
-		Enabled: srv.Enabled,
+		ID:          srv.ID,
+		Name:        srv.Name,
+		Enabled:     srv.Enabled,
+		AutoApprove: srv.AutoApprove,
 	}
 	switch t := srv.Transport.(type) {
 	case *domain.StdioTransport:
@@ -937,6 +1014,7 @@ func cloneMCPServer(srv domain.MCPServer) domain.MCPServer {
 				Command: t.Command,
 				Args:    slices.Clone(t.Args),
 				Env:     maps.Clone(t.Env),
+				Cwd:     t.Cwd,
 			}
 		}
 	case *domain.HTTPTransport:
@@ -949,6 +1027,7 @@ func cloneMCPServer(srv domain.MCPServer) domain.MCPServer {
 			cp.Transport = &domain.HTTPTransport{
 				URL:  t.URL,
 				Auth: auth,
+				SSE:  t.SSE,
 			}
 		}
 	}
@@ -967,18 +1046,30 @@ func serverConfigEqual(a, b domain.MCPServer) bool {
 		}
 		return ta.Command == tb.Command &&
 			slices.Equal(ta.Args, tb.Args) &&
-			maps.Equal(ta.Env, tb.Env)
+			maps.Equal(ta.Env, tb.Env) &&
+			ta.Cwd == tb.Cwd
 	case *domain.HTTPTransport:
 		tb, ok := b.Transport.(*domain.HTTPTransport)
 		if !ok {
 			return false
 		}
 		return ta.URL == tb.URL &&
+			ta.SSE == tb.SSE &&
 			ta.Auth.Kind == tb.Auth.Kind &&
 			maps.Equal(ta.Auth.Headers, tb.Auth.Headers)
 	default:
 		return false
 	}
+}
+
+// expandHome resolves a leading "~/" so a working directory typed by hand works.
+func expandHome(dir string) string {
+	if dir == "~" || strings.HasPrefix(dir, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, strings.TrimPrefix(dir, "~"))
+		}
+	}
+	return dir
 }
 
 func cloneToolInfo(t ToolInfo) ToolInfo {

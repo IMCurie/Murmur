@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/IMCurie/ai-chatbot/internal/domain"
 	"github.com/IMCurie/ai-chatbot/internal/mcp"
@@ -16,7 +17,10 @@ import (
 	"github.com/egoist/mygo"
 )
 
-const maxArgsPreviewBytes = 1024
+const (
+	maxArgsPreviewBytes = 1024
+	mcpTestTimeout      = 20 * time.Second
+)
 
 var ErrToolCallDenied = errors.New("mcp: tool call denied by user")
 
@@ -25,27 +29,32 @@ type MCPHTTPAuthDTO struct {
 	Headers map[string]string   `json:"headers,omitempty"`
 }
 
+// MCPTransportDTO is a server's connection: Kind "stdio" (Command, Args,
+// Env, Cwd), "http" for Streamable HTTP, or "sse" for legacy HTTP+SSE (URL, Auth).
 type MCPTransportDTO struct {
 	Kind    string            `json:"kind"`
 	Command string            `json:"command,omitempty"`
 	Args    []string          `json:"args,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
+	Cwd     string            `json:"cwd,omitempty"`
 	URL     string            `json:"url,omitempty"`
 	Auth    *MCPHTTPAuthDTO   `json:"auth,omitempty"`
 }
 
 type MCPServerDTO struct {
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Enabled   bool            `json:"enabled"`
-	Transport MCPTransportDTO `json:"transport"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Enabled     bool            `json:"enabled"`
+	AutoApprove bool            `json:"autoApprove"`
+	Transport   MCPTransportDTO `json:"transport"`
 }
 
 type SaveMCPServerInput struct {
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Enabled   bool            `json:"enabled"`
-	Transport MCPTransportDTO `json:"transport"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Enabled     bool            `json:"enabled"`
+	AutoApprove bool            `json:"autoApprove,omitempty"`
+	Transport   MCPTransportDTO `json:"transport"`
 }
 
 type MCPServerItem struct {
@@ -121,6 +130,18 @@ func (s *MCPService) Save(ctx context.Context, input SaveMCPServerInput) (MCPSer
 		return MCPServerDTO{}, err
 	}
 	return toMCPServerDTO(srv)
+}
+
+// Test connects to a server config once, without saving it, and reports
+// the tools it offers or why it failed.
+func (s *MCPService) Test(ctx context.Context, input SaveMCPServerInput) (mcp.ProbeResult, error) {
+	srv, err := fromMCPServerInput(input)
+	if err != nil {
+		return mcp.ProbeResult{}, err
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, mcpTestTimeout)
+	defer cancel()
+	return s.rt.mcp.Probe(probeCtx, srv)
 }
 
 func (s *MCPService) Delete(ctx context.Context, id string) error {
@@ -323,7 +344,7 @@ func (s *MCPService) loadToolPoliciesMap(ctx context.Context) (map[string]domain
 	for _, p := range list {
 		out[p.Tool] = p.Mode
 	}
-	return out, nil
+	return s.rt.mcp.WithServerApprovals(out), nil
 }
 
 func defaultConfirmToolCall(parent *mygo.Window, serverID domain.ServerID, toolName string, args json.RawMessage) (bool, error) {
@@ -390,6 +411,7 @@ func toMCPServerDTO(srv domain.MCPServer) (MCPServerDTO, error) {
 			Command: t.Command,
 			Args:    t.Args,
 			Env:     t.Env,
+			Cwd:     t.Cwd,
 		}
 	case *domain.HTTPTransport:
 		if t == nil {
@@ -400,7 +422,7 @@ func toMCPServerDTO(srv domain.MCPServer) (MCPServerDTO, error) {
 			Headers: t.Auth.Headers,
 		}
 		transport = MCPTransportDTO{
-			Kind: "http",
+			Kind: t.TransportKind(),
 			URL:  t.URL,
 			Auth: &auth,
 		}
@@ -408,10 +430,11 @@ func toMCPServerDTO(srv domain.MCPServer) (MCPServerDTO, error) {
 		return MCPServerDTO{}, fmt.Errorf("mcp: unsupported transport %T", srv.Transport)
 	}
 	return MCPServerDTO{
-		ID:        string(srv.ID),
-		Name:      srv.Name,
-		Enabled:   srv.Enabled,
-		Transport: transport,
+		ID:          string(srv.ID),
+		Name:        srv.Name,
+		Enabled:     srv.Enabled,
+		AutoApprove: srv.AutoApprove,
+		Transport:   transport,
 	}, nil
 }
 
@@ -436,8 +459,9 @@ func fromMCPServerInput(input SaveMCPServerInput) (domain.MCPServer, error) {
 			Command: cmd,
 			Args:    input.Transport.Args,
 			Env:     input.Transport.Env,
+			Cwd:     strings.TrimSpace(input.Transport.Cwd),
 		}
-	case "http":
+	case "http", "sse":
 		rawURL := strings.TrimSpace(input.Transport.URL)
 		if rawURL == "" {
 			return domain.MCPServer{}, errors.New("mcp: http transport requires url")
@@ -458,15 +482,20 @@ func fromMCPServerInput(input SaveMCPServerInput) (domain.MCPServer, error) {
 		transport = &domain.HTTPTransport{
 			URL:  rawURL,
 			Auth: auth,
+			SSE:  strings.EqualFold(strings.TrimSpace(input.Transport.Kind), "sse"),
 		}
 	default:
 		return domain.MCPServer{}, fmt.Errorf("mcp: unsupported transport kind %q", input.Transport.Kind)
 	}
 
+	if _, err := domain.MarshalMCPTransport(transport); err != nil {
+		return domain.MCPServer{}, err
+	}
 	return domain.MCPServer{
-		ID:        sid,
-		Name:      name,
-		Enabled:   input.Enabled,
-		Transport: transport,
+		ID:          sid,
+		Name:        name,
+		Enabled:     input.Enabled,
+		AutoApprove: input.AutoApprove,
+		Transport:   transport,
 	}, nil
 }

@@ -298,16 +298,18 @@ func (s *Store) SaveMCPServer(ctx context.Context, srv domain.MCPServer) error {
 	return s.withWriteTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(
 			ctx,
-			`INSERT INTO mcp_servers (id, name, enabled, transport)
-			 VALUES (?, ?, ?, ?)
+			`INSERT INTO mcp_servers (id, name, enabled, transport, auto_approve)
+			 VALUES (?, ?, ?, ?, ?)
 			 ON CONFLICT(id) DO UPDATE SET
 			   name = excluded.name,
 			   enabled = excluded.enabled,
-			   transport = excluded.transport`,
+			   transport = excluded.transport,
+			   auto_approve = excluded.auto_approve`,
 			string(srv.ID),
 			srv.Name,
 			boolToInt(srv.Enabled),
 			string(transportJSON),
+			boolToInt(srv.AutoApprove),
 		); err != nil {
 			return fmt.Errorf("store: save mcp server: %w", err)
 		}
@@ -321,7 +323,7 @@ func (s *Store) GetMCPServer(ctx context.Context, id domain.ServerID) (domain.MC
 	}
 	row := s.db.QueryRowContext(
 		ctx,
-		`SELECT id, name, enabled, transport FROM mcp_servers WHERE id = ?`,
+		`SELECT id, name, enabled, transport, auto_approve FROM mcp_servers WHERE id = ?`,
 		string(id),
 	)
 	srv, err := scanMCPServer(row)
@@ -337,7 +339,7 @@ func (s *Store) GetMCPServer(ctx context.Context, id domain.ServerID) (domain.MC
 func (s *Store) ListMCPServers(ctx context.Context) ([]domain.MCPServer, error) {
 	rows, err := s.db.QueryContext(
 		ctx,
-		`SELECT id, name, enabled, transport FROM mcp_servers ORDER BY id ASC`,
+		`SELECT id, name, enabled, transport, auto_approve FROM mcp_servers ORDER BY id ASC`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("store: list mcp servers: %w", err)
@@ -683,8 +685,9 @@ func scanMCPServer(r rowScanner) (domain.MCPServer, error) {
 		name         string
 		enabled      int
 		transportRaw string
+		autoApprove  int
 	)
-	if err := r.Scan(&id, &name, &enabled, &transportRaw); err != nil {
+	if err := r.Scan(&id, &name, &enabled, &transportRaw, &autoApprove); err != nil {
 		return domain.MCPServer{}, err
 	}
 	transport, err := domain.UnmarshalMCPTransport([]byte(transportRaw))
@@ -692,9 +695,10 @@ func scanMCPServer(r rowScanner) (domain.MCPServer, error) {
 		return domain.MCPServer{}, fmt.Errorf("decode mcp transport: %w", err)
 	}
 	return domain.MCPServer{
-		ID:        domain.ServerID(id),
-		Name:      name,
-		Enabled:   enabled != 0,
-		Transport: transport,
+		ID:          domain.ServerID(id),
+		Name:        name,
+		Enabled:     enabled != 0,
+		Transport:   transport,
+		AutoApprove: autoApprove != 0,
 	}, nil
 }

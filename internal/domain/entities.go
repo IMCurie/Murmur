@@ -96,6 +96,8 @@ type StdioTransport struct {
 	Command string            `json:"command"`
 	Args    []string          `json:"args,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
+	// Cwd is the working directory of the server process; empty means the app's.
+	Cwd string `json:"cwd,omitempty"`
 }
 
 func (*StdioTransport) isMCPTransport()       {}
@@ -180,16 +182,27 @@ func (a *HTTPAuth) UnmarshalJSON(data []byte) error {
 type HTTPTransport struct {
 	URL  string   `json:"url"`
 	Auth HTTPAuth `json:"auth"`
+	// SSE selects the legacy HTTP+SSE transport (protocol 2024-11-05) instead
+	// of Streamable HTTP, for servers that have not moved on.
+	SSE bool `json:"sse,omitempty"`
 }
 
-func (*HTTPTransport) isMCPTransport()       {}
-func (*HTTPTransport) TransportKind() string { return "http" }
+func (*HTTPTransport) isMCPTransport() {}
+func (t *HTTPTransport) TransportKind() string {
+	if t != nil && t.SSE {
+		return "sse"
+	}
+	return "http"
+}
 
 type MCPServer struct {
 	ID        ServerID     `json:"id"`
 	Name      string       `json:"name"`
 	Enabled   bool         `json:"enabled"`
 	Transport MCPTransport `json:"transport"`
+	// AutoApprove runs this server's tools without asking, unless a per-tool
+	// policy says otherwise.
+	AutoApprove bool `json:"autoApprove"`
 }
 
 func MarshalMCPTransport(t MCPTransport) ([]byte, error) {
@@ -203,11 +216,13 @@ func MarshalMCPTransport(t MCPTransport) ([]byte, error) {
 			Command   string            `json:"command"`
 			Args      []string          `json:"args,omitempty"`
 			Env       map[string]string `json:"env,omitempty"`
+			Cwd       string            `json:"cwd,omitempty"`
 		}{
 			Transport: "stdio",
 			Command:   v.Command,
 			Args:      v.Args,
 			Env:       v.Env,
+			Cwd:       v.Cwd,
 		})
 	case *HTTPTransport:
 		if v == nil {
@@ -223,12 +238,15 @@ func MarshalMCPTransport(t MCPTransport) ([]byte, error) {
 		if err := auth.Validate(); err != nil {
 			return nil, err
 		}
+		if v.SSE && auth.Kind == HTTPAuthOAuth {
+			return nil, errors.New("domain: OAuth sign-in needs Streamable HTTP; legacy SSE servers take auth headers")
+		}
 		return json.Marshal(struct {
 			Transport string   `json:"transport"`
 			URL       string   `json:"url"`
 			Auth      HTTPAuth `json:"auth"`
 		}{
-			Transport: "http",
+			Transport: v.TransportKind(),
 			URL:       v.URL,
 			Auth:      auth,
 		})
@@ -251,6 +269,7 @@ func UnmarshalMCPTransport(data []byte) (MCPTransport, error) {
 			Command   string            `json:"command"`
 			Args      []string          `json:"args"`
 			Env       map[string]string `json:"env"`
+			Cwd       string            `json:"cwd"`
 		}
 		dec := json.NewDecoder(bytes.NewReader(data))
 		dec.DisallowUnknownFields()
@@ -264,8 +283,9 @@ func UnmarshalMCPTransport(data []byte) (MCPTransport, error) {
 			Command: raw.Command,
 			Args:    raw.Args,
 			Env:     raw.Env,
+			Cwd:     raw.Cwd,
 		}, nil
-	case "http":
+	case "http", "sse":
 		var raw struct {
 			Transport string    `json:"transport"`
 			URL       string    `json:"url"`
@@ -286,9 +306,13 @@ func UnmarshalMCPTransport(data []byte) (MCPTransport, error) {
 		if err := auth.Validate(); err != nil {
 			return nil, err
 		}
+		if head.Transport == "sse" && auth.Kind == HTTPAuthOAuth {
+			return nil, errors.New("domain: OAuth sign-in needs Streamable HTTP; legacy SSE servers take auth headers")
+		}
 		return &HTTPTransport{
 			URL:  raw.URL,
 			Auth: auth,
+			SSE:  head.Transport == "sse",
 		}, nil
 	default:
 		return nil, fmt.Errorf("domain: unknown mcp transport %q", head.Transport)
@@ -312,24 +336,27 @@ func (s MCPServer) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(struct {
-		ID        ServerID        `json:"id"`
-		Name      string          `json:"name"`
-		Enabled   bool            `json:"enabled"`
-		Transport json.RawMessage `json:"transport"`
+		ID          ServerID        `json:"id"`
+		Name        string          `json:"name"`
+		Enabled     bool            `json:"enabled"`
+		Transport   json.RawMessage `json:"transport"`
+		AutoApprove bool            `json:"autoApprove,omitempty"`
 	}{
-		ID:        s.ID,
-		Name:      s.Name,
-		Enabled:   s.Enabled,
-		Transport: transportJSON,
+		ID:          s.ID,
+		Name:        s.Name,
+		Enabled:     s.Enabled,
+		Transport:   transportJSON,
+		AutoApprove: s.AutoApprove,
 	})
 }
 
 func (s *MCPServer) UnmarshalJSON(data []byte) error {
 	var raw struct {
-		ID        ServerID        `json:"id"`
-		Name      string          `json:"name"`
-		Enabled   bool            `json:"enabled"`
-		Transport json.RawMessage `json:"transport"`
+		ID          ServerID        `json:"id"`
+		Name        string          `json:"name"`
+		Enabled     bool            `json:"enabled"`
+		Transport   json.RawMessage `json:"transport"`
+		AutoApprove bool            `json:"autoApprove"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -347,10 +374,11 @@ func (s *MCPServer) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*s = MCPServer{
-		ID:        raw.ID,
-		Name:      raw.Name,
-		Enabled:   raw.Enabled,
-		Transport: transport,
+		ID:          raw.ID,
+		Name:        raw.Name,
+		Enabled:     raw.Enabled,
+		Transport:   transport,
+		AutoApprove: raw.AutoApprove,
 	}
 	return nil
 }

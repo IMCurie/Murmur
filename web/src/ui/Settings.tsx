@@ -154,3 +154,28 @@ export function StatusText({ tone, children }: { tone: keyof typeof DOT_COLOR; c
     </span>
   );
 }
+
+/** A labelled form field with an optional hint or error under it. */
+export function Field({
+  label,
+  hint,
+  error,
+  group,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  /** For controls that name themselves (segmented controls, editors): no wrapping <label>. */
+  group?: boolean;
+  children: ReactNode;
+}) {
+  const Tag = group ? "div" : "label";
+  return (
+    <Tag className="block min-w-0 space-y-1 text-[12.5px]">
+      <span className="block font-medium text-fg-2">{label}</span>
+      {children}
+      {error ? <span className="block text-[11.5px] text-danger">{error}</span> : hint && <span className="block text-[11.5px] text-fg-3">{hint}</span>}
+    </Tag>
+  );
+}

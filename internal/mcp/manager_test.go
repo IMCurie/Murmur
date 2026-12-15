@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -724,5 +725,54 @@ func TestManagerConcurrentConnectCatalogConsistency(t *testing.T) {
 		if _, _, ok := mgr.ResolveTool(wantQualified); !ok {
 			t.Fatalf("missing tool %q in catalog snapshot", wantQualified)
 		}
+	}
+}
+
+func TestManagerProbeListsToolsWithoutRunning(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := NewManager(ManagerOptions{})
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	res, err := mgr.Probe(ctx, domain.MCPServer{
+		ID:   "probe",
+		Name: "Probe",
+		Transport: &domain.StdioTransport{
+			Command: exe,
+			Args:    []string{"-test.run=^TestMCPStdioHelperProcess$"},
+			Env:     map[string]string{"GO_WANT_MCP_HELPER": "1"},
+			Cwd:     t.TempDir(),
+		},
+	})
+	if err != nil {
+		t.Fatalf("Probe: %v", err)
+	}
+	if res.Error != "" || len(res.Tools) != 4 {
+		t.Fatalf("probe result = %+v", res)
+	}
+	if !slices.ContainsFunc(res.Logs, func(l string) bool { return strings.HasPrefix(l, "helper-started-pid=") }) {
+		t.Fatalf("expected helper stderr in logs, got %v", res.Logs)
+	}
+	if len(mgr.ToolsSnapshot()) != 0 || len(mgr.AllStatuses()) != 0 {
+		t.Fatalf("probe leaked into the running catalog")
+	}
+
+	failed, err := mgr.Probe(ctx, domain.MCPServer{
+		ID:        "missing",
+		Name:      "Missing",
+		Transport: &domain.StdioTransport{Command: filepath.Join(t.TempDir(), "no-such-binary")},
+	})
+	if err != nil {
+		t.Fatalf("Probe missing: %v", err)
+	}
+	if failed.Error == "" || failed.NeedsAuth || len(failed.Tools) != 0 {
+		t.Fatalf("missing binary probe = %+v", failed)
+	}
+
+	if _, err := mgr.Probe(ctx, domain.MCPServer{ID: "bad id!", Name: "x", Transport: &domain.StdioTransport{Command: "x"}}); err == nil {
+		t.Fatal("expected invalid config error")
 	}
 }

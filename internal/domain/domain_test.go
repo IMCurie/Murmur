@@ -217,6 +217,8 @@ func TestMCPServerBoundaryValidation(t *testing.T) {
 		`{"id":"remote","name":"Remote","enabled":true,"transport":{"transport":"http","url":"https://mcp.example.com","auth":"oauth"}}`,
 		`{"id":"hdr","name":"WithHeaders","enabled":false,"transport":{"transport":"http","url":"https://mcp.example.com","auth":{"kind":"headers","headers":{"Authorization":"Bearer tok"}}}}`,
 		`{"id":"noauth","name":"NoAuth","enabled":true,"transport":{"transport":"http","url":"http://localhost:8080/mcp"}}`,
+		`{"id":"legacy","name":"Legacy","enabled":true,"autoApprove":true,"transport":{"transport":"sse","url":"https://mcp.example.com/sse","auth":{"kind":"headers","headers":{"X-Key":"k"}}}}`,
+		`{"id":"cwd","name":"Cwd","enabled":true,"transport":{"transport":"stdio","command":"node","args":["server.js"],"cwd":"~/code/srv"}}`,
 	}
 	for _, tc := range validCases {
 		var srv MCPServer
@@ -235,6 +237,21 @@ func TestMCPServerBoundaryValidation(t *testing.T) {
 		}
 	}
 
+	var legacy MCPServer
+	if err := json.Unmarshal([]byte(validCases[4]), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	if ht, ok := legacy.Transport.(*HTTPTransport); !ok || !ht.SSE || ht.TransportKind() != "sse" || !legacy.AutoApprove {
+		t.Fatalf("sse server decoded as %+v (transport %+v)", legacy, legacy.Transport)
+	}
+	var withCwd MCPServer
+	if err := json.Unmarshal([]byte(validCases[5]), &withCwd); err != nil {
+		t.Fatal(err)
+	}
+	if st, ok := withCwd.Transport.(*StdioTransport); !ok || st.Cwd != "~/code/srv" {
+		t.Fatalf("stdio cwd decoded as %+v", withCwd.Transport)
+	}
+
 	invalidCases := []struct {
 		name string
 		json string
@@ -245,7 +262,8 @@ func TestMCPServerBoundaryValidation(t *testing.T) {
 		{"http_bad_scheme", `{"id":"r","name":"R","enabled":true,"transport":{"transport":"http","url":"file:///etc/passwd"}}`},
 		{"http_headers_on_none", `{"id":"r","name":"R","enabled":true,"transport":{"transport":"http","url":"https://x.com","auth":{"kind":"none","headers":{"X":"1"}}}}`},
 		{"http_empty_headers", `{"id":"r","name":"R","enabled":true,"transport":{"transport":"http","url":"https://x.com","auth":{"kind":"headers","headers":{}}}}`},
-		{"unknown_transport", `{"id":"r","name":"R","enabled":true,"transport":{"transport":"sse","url":"https://x.com"}}`},
+		{"unknown_transport", `{"id":"r","name":"R","enabled":true,"transport":{"transport":"websocket","url":"https://x.com"}}`},
+		{"sse_with_oauth", `{"id":"r","name":"R","enabled":true,"transport":{"transport":"sse","url":"https://x.com","auth":"oauth"}}`},
 		{"invalid_server_id", `{"id":"../bad","name":"R","enabled":true,"transport":{"transport":"stdio","command":"echo"}}`},
 		{"missing_name", `{"id":"r","name":"","enabled":true,"transport":{"transport":"stdio","command":"echo"}}`},
 	}
