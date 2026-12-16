@@ -28,7 +28,7 @@ export function ActivityRow({
 }) {
   const expandable = Boolean(children && onToggle);
   return (
-    <div data-testid={testId} className="my-1.5 first:mt-0">
+    <div data-testid={testId} data-activity-row className="my-1.5 first:mt-0">
       <button
         type="button"
         onClick={onToggle}

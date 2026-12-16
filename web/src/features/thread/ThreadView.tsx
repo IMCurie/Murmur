@@ -1,12 +1,13 @@
 import { useChat } from "@ai-sdk/react";
 import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
-import { Check, ChevronLeft, ChevronRight, Copy, Ghost, Pencil, RotateCcw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Ghost, Pencil, RotateCcw, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
 import type { BranchSiblings, ConversationDetail, MessageDTO, ModelRef, RunOptions } from "../../bridge/mygo";
 import { ChannelChatTransport } from "../../bridge/transport";
 import { generateUUIDv7 } from "../../bridge/uuid";
+import { renderAssistantParts } from "../../parts/ActivityGroup";
 import { renderMessagePart } from "../../parts/registry";
 import { extractSources, type ApprovalDecision, type ArtifactPartData } from "../../parts/types";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -18,6 +19,8 @@ import { cn } from "../../ui/cn";
 import { greeting, relativeTime } from "../../ui/format";
 import { Composer, type ComposerSubmitPayload } from "../composer/Composer";
 import { ToolsButton } from "../composer/ToolsButton";
+import { buildFixPrompt, failureKey, isFixPrompt, MAX_AUTO_FIX_ATTEMPTS, type PreviewFailure } from "../artifact/autofix";
+import { findArtifactDraft } from "../artifact/draft";
 
 const SUGGESTIONS = [
   { label: "Explain code", text: "Explain what this code does and point out anything risky:\n\n" },
@@ -118,6 +121,12 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
   const loadConversations = useSidebarStore((s) => s.loadConversations);
 
   const openArtifact = useUIStore((s) => s.openArtifact);
+  const openDraft = useUIStore((s) => s.openDraft);
+  const setDraft = useUIStore((s) => s.setDraft);
+  const previewFailure = useUIStore((s) => s.previewFailure);
+  const fixRequest = useUIStore((s) => s.fixRequest);
+  const requestFix = useUIStore((s) => s.requestFix);
+  const setFixing = useUIStore((s) => s.setFixing);
   const openMCPApp = useUIStore((s) => s.openMCPApp);
 
   const [branches, setBranches] = useState<Record<string, BranchSiblings>>({});
@@ -133,6 +142,17 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
   selectedModelRef.current = selectedModel;
   const allowSessionRef = useRef<Set<string>>(new Set());
   const seenArtifactsRef = useRef<Set<string>>(new Set());
+  /** Tool calls whose draft already opened the panel, so closing it sticks. */
+  const seenDraftsRef = useRef<Set<string>>(new Set());
+  /** A draft opened the panel and its saved artifact has not arrived yet. */
+  const draftShownRef = useRef(false);
+  /** Artifact versions saved by a reply in this view, not loaded with the chat: only these are fixed without asking. */
+  const liveArtifactsRef = useRef<Set<string>>(new Set());
+  /** Automatic fix requests sent per artifact id, and the failures already handled. */
+  const fixAttemptsRef = useRef<Map<string, number>>(new Map());
+  const handledFailuresRef = useRef<Set<string>>(new Set());
+  const fixSentRef = useRef(false);
+  const [pendingFix, setPendingFix] = useState<PreviewFailure | null>(null);
   const hydratedConversationRef = useRef<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -168,6 +188,9 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
   } = useChat({
     id: conversationId,
     transport,
+    // A tool call such as create_artifact streams tens of thousands of tiny
+    // deltas; rendering the whole thread on each one stalls the window.
+    throttle: 50,
     generateId: generateUUIDv7,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onFinish: () => {
@@ -230,6 +253,12 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
     }
     hydratedConversationRef.current = conversationId;
     seenArtifactsRef.current.clear();
+    liveArtifactsRef.current.clear();
+    fixAttemptsRef.current.clear();
+    handledFailuresRef.current.clear();
+    fixSentRef.current = false;
+    setPendingFix(null);
+    setFixing(null);
     setEditingMessageId(null);
     if (isDraft) {
       setMessages([]);
@@ -238,7 +267,9 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
       return;
     }
     void hydrateConversation(conversationId, true, false);
-  }, [conversationId, isDraft, hydrateConversation, setMessages]);
+  }, [conversationId, isDraft, hydrateConversation, setMessages, setFixing]);
+
+  const streamingNow = status === "submitted" || status === "streaming";
 
   useEffect(() => {
     for (const msg of messages) {
@@ -248,6 +279,14 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
           const key = `${p.data.artifactId}@${p.data.version}`;
           if (!seenArtifactsRef.current.has(key)) {
             seenArtifactsRef.current.add(key);
+            // Saved versions were marked seen when the chat loaded, so a new one came from a reply here.
+            liveArtifactsRef.current.add(key);
+            // A new version of the artifact being fixed is the fix; its preview gets checked again.
+            if (useUIStore.getState().fixing?.artifactId === p.data.artifactId) setFixing(null);
+            // Closing the panel while the artifact was being written means "not now".
+            const dismissed = draftShownRef.current && !useUIStore.getState().artifactOpen;
+            draftShownRef.current = false;
+            if (dismissed) continue;
             openArtifact({
               artifactId: p.data.artifactId,
               version: p.data.version,
@@ -258,7 +297,66 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
         }
       }
     }
-  }, [messages, openArtifact]);
+  }, [messages, openArtifact, setFixing]);
+
+  // While the model writes an artifact, show its code in the panel as it arrives.
+  useEffect(() => {
+    const draft = streamingNow ? findArtifactDraft(messages) : null;
+    setDraft(draft);
+    // An update opens once it is clear which artifact it changes, or that it rewrites one.
+    const ready = draft && (!draft.updating || draft.artifactId || draft.content);
+    if (draft && ready && !seenDraftsRef.current.has(draft.toolCallId)) {
+      seenDraftsRef.current.add(draft.toolCallId);
+      draftShownRef.current = true;
+      // Edits to an artifact are shown over its current preview; new content as code.
+      openDraft(draft.toolCallId, draft.artifactId ? { artifactId: draft.artifactId, version: 0, title: draft.title, kind: draft.kind } : undefined);
+    }
+  }, [messages, streamingNow, setDraft, openDraft]);
+
+  useEffect(() => () => setDraft(null), [setDraft]);
+
+  // A broken preview of an artifact made in this session goes back to the model on its own,
+  // a few times at most; anything else waits for the user to ask from the panel.
+  useEffect(() => {
+    const f = previewFailure;
+    if (!f || f.conversationId !== conversationId) return;
+    const key = failureKey(f);
+    if (handledFailuresRef.current.has(key) || !liveArtifactsRef.current.has(key)) return;
+    const attempts = fixAttemptsRef.current.get(f.artifactId) ?? 0;
+    if (attempts >= MAX_AUTO_FIX_ATTEMPTS) return;
+    handledFailuresRef.current.add(key);
+    fixAttemptsRef.current.set(f.artifactId, attempts + 1);
+    setFixing({ artifactId: f.artifactId, attempt: attempts + 1, auto: true });
+    setPendingFix(f);
+  }, [previewFailure, conversationId, setFixing]);
+
+  useEffect(() => {
+    const f = fixRequest;
+    if (!f) return;
+    requestFix(null);
+    if (f.conversationId !== conversationId) return;
+    handledFailuresRef.current.add(failureKey(f));
+    setFixing({ artifactId: f.artifactId, attempt: 0, auto: false });
+    setPendingFix(f);
+  }, [fixRequest, conversationId, requestFix, setFixing]);
+
+  // Send once the reply that saved the artifact has finished.
+  useEffect(() => {
+    if (!pendingFix || streamingNow || !selectedModelRef.current) return;
+    setPendingFix(null);
+    fixSentRef.current = true;
+    void sendMessage(
+      { role: "user", parts: [{ type: "text", text: buildFixPrompt(pendingFix) }] },
+      { body: { options: runOptionsRef.current } },
+    );
+  }, [pendingFix, streamingNow, sendMessage]);
+
+  // A fix reply that ends without a new version leaves the failure to the user.
+  useEffect(() => {
+    if (streamingNow || pendingFix || !fixSentRef.current) return;
+    fixSentRef.current = false;
+    setFixing(null);
+  }, [streamingNow, pendingFix, setFixing]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -449,6 +547,8 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
                             </Button>
                           </div>
                         </div>
+                      ) : fixPromptText(msg) ? (
+                        <FixRequest text={fixPromptText(msg)!} />
                       ) : (
                         <div className="max-w-[80%] rounded-[18px] bg-[var(--surface-user-bubble)] px-4 py-2.5 text-[15px] leading-[1.6] tracking-[-0.006em] text-fg">
                           <div className="space-y-2 whitespace-pre-wrap break-words">
@@ -465,8 +565,10 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
                       )
                     ) : (
                       <div className="w-full min-w-0">
-                        {(msg.parts ?? []).map((part, pIdx) =>
-                          renderMessagePart(part, `${msg.id}-${pIdx}`, {
+                        {renderAssistantParts(
+                          msg.parts ?? [],
+                          msg.id,
+                          {
                             conversationId,
                             messageId: msg.id,
                             isStreaming: busy,
@@ -474,11 +576,8 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
                             onApproveTool: handleApproveTool,
                             onOpenArtifact: (art) => openArtifact(art),
                             onOpenMCPApp: (app) => openMCPApp(app),
-                          }),
-                        )}
-
-                        {busy && (msg.parts ?? []).length === 0 && (
-                          <div className="text-shimmer text-[14px] font-medium">Thinking…</div>
+                          },
+                          busy,
                         )}
 
                         {dto?.status === "aborted" && (
@@ -602,6 +701,40 @@ function ErrorNote({ children }: { children: React.ReactNode }) {
     <div className="mt-3 flex gap-2.5 rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-3.5 py-3 text-[13px] leading-relaxed text-danger">
       <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
       <span className="min-w-0 break-words">{children}</span>
+    </div>
+  );
+}
+
+/** The text of a message the app sent to get a broken artifact preview fixed. */
+function fixPromptText(msg: UIMessage): string | null {
+  const parts = msg.parts ?? [];
+  const first = parts[0] as { type?: string; text?: string } | undefined;
+  return parts.length === 1 && first?.type === "text" && first.text && isFixPrompt(first.text) ? first.text : null;
+}
+
+/** The app asked for the fix, not the user: a quiet note that opens to what was sent. */
+function FixRequest({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const problems = text.split("\n").filter((l) => l.startsWith("- ")).length;
+  return (
+    <div data-testid="fix-request" className="flex max-w-[80%] flex-col items-end">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex cursor-default items-center gap-2 rounded-full bg-[var(--surface-user-bubble)] py-1.5 pr-3 pl-2.5 text-[13px] text-fg-2 transition-colors hover:text-fg"
+      >
+        <Wrench className="h-3.5 w-3.5" />
+        <span className="whitespace-nowrap">
+          Asked to fix {problems === 1 ? "a preview error" : `${problems} preview errors`}
+        </span>
+        <ChevronRight className={cn("h-3.5 w-3.5 text-fg-4 transition-transform duration-200", open && "rotate-90")} />
+      </button>
+      {open && (
+        <pre className="mt-2 max-h-64 w-full overflow-auto rounded-[12px] bg-code px-3 py-2.5 font-mono text-[12px] leading-[1.6] whitespace-pre-wrap break-words text-fg-2">
+          {text}
+        </pre>
+      )}
     </div>
   );
 }

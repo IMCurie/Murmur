@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ArtifactCard } from "./ArtifactCard";
+import { ArtifactToolCard } from "./ArtifactToolCard";
 import { CommandCard } from "./CommandCard";
 import { FilePart } from "./FilePart";
 import { ReasoningPart } from "./ReasoningPart";
@@ -26,6 +27,8 @@ export const toolRenderers = {
   load_skill: SkillChip,
   read_skill_file: SkillChip,
   run_command: CommandCard,
+  create_artifact: ArtifactToolCard,
+  update_artifact: ArtifactToolCard,
 } satisfies ToolRendererMap;
 
 export function renderMessagePart(rawPart: unknown, key: string, ctx: PartRenderContext): ReactNode {

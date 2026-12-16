@@ -6,42 +6,80 @@ export const ARTIFACT_SANDBOX_ATTR = "allow-scripts";
 export const ARTIFACT_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';";
 
-export interface ArtifactErrorMessage {
-  source: "chatbot-artifact";
-  type: "runtime-error";
-  message: string;
-  stack?: string;
+/** What a preview reports about itself to the panel, over postMessage. */
+export type PreviewIssueKind =
+  /** An uncaught exception or rejected promise. */
+  | "error"
+  /** A script or stylesheet the sandbox refused to load. */
+  | "blocked"
+  /** The page finished loading and shows nothing. */
+  | "blank"
+  /** console.error output: context for a fix, not a failure by itself. */
+  | "console";
+
+export type PreviewMessage =
+  | { source: "chatbot-artifact"; type: "preview-issue"; kind: PreviewIssueKind; message: string }
+  /** Sent once the checks after load have run. */
+  | { source: "chatbot-artifact"; type: "preview-checked" };
+
+export function isPreviewMessage(data: unknown): data is PreviewMessage {
+  return Boolean(data) && typeof data === "object" && (data as { source?: unknown }).source === "chatbot-artifact";
 }
+
+/** Issues that mean the preview is broken, as opposed to console noise. */
+export function isBreakingIssue(kind: PreviewIssueKind): boolean {
+  return kind !== "console";
+}
+
+/** How long after load the preview is checked for a blank page. */
+export const PREVIEW_SETTLE_MS = 1200;
 
 const ERROR_BRIDGE_SCRIPT = `<script>
 (function(){
-  function postErr(msg, stack) {
-    try {
-      window.parent.postMessage({
-        source: "chatbot-artifact",
-        type: "runtime-error",
-        message: String(msg || "Unknown error"),
-        stack: stack ? String(stack) : undefined
-      }, "*");
-    } catch (_) {}
+  function post(msg) {
+    try { window.parent.postMessage(Object.assign({ source: "chatbot-artifact" }, msg), "*"); } catch (_) {}
+  }
+  function issue(kind, message) {
+    post({ type: "preview-issue", kind: kind, message: String(message || "Unknown error").slice(0, 2000) });
   }
   window.addEventListener("error", function(ev) {
-    postErr(ev.message || (ev.error && ev.error.message) || "Script error", ev.error && ev.error.stack);
+    if (ev.target && ev.target !== window) return;
+    var e = ev.error;
+    var where = ev.lineno ? " (line " + ev.lineno + (ev.colno ? ":" + ev.colno : "") + ")" : "";
+    issue("error", (ev.message || (e && e.message) || "Script error") + where);
   });
   window.addEventListener("unhandledrejection", function(ev) {
     var r = ev.reason;
-    postErr(r && r.message ? r.message : String(r), r && r.stack);
+    issue("error", "Unhandled promise rejection: " + (r && r.message ? r.message : String(r)));
+  });
+  document.addEventListener("securitypolicyviolation", function(ev) {
+    var d = ev.effectiveDirective || ev.violatedDirective || "";
+    var what = /^script/.test(d) ? "script" : /^style/.test(d) ? "stylesheet" : /^font/.test(d) ? "font" : /^img/.test(d) ? "image" : /^connect/.test(d) ? "network request" : d;
+    var msg = "The sandbox blocked a " + what + (ev.blockedURI ? " from " + ev.blockedURI : "") + ": previews run offline, so it must be inline.";
+    issue(what === "script" || what === "stylesheet" || what === "network request" ? "blocked" : "console", msg);
   });
   var origError = console.error;
   console.error = function() {
     try {
-      var args = Array.prototype.slice.call(arguments).map(function(a) {
-        return typeof a === "object" ? JSON.stringify(a) : String(a);
-      }).join(" ");
-      postErr(args);
+      issue("console", Array.prototype.slice.call(arguments).map(function(a) {
+        if (a && a.message) return a.message;
+        try { return typeof a === "object" ? JSON.stringify(a) : String(a); } catch (_) { return String(a); }
+      }).join(" "));
     } catch (_) {}
     if (origError) origError.apply(console, arguments);
   };
+  window.addEventListener("load", function() {
+    setTimeout(function() {
+      var b = document.body;
+      var empty = !b || (
+        !(b.innerText || "").trim() &&
+        !b.querySelector("img,svg,canvas,video,iframe,input,button,textarea,select") &&
+        b.querySelectorAll("*").length < 4
+      );
+      if (empty) issue("blank", "The page rendered nothing visible.");
+      post({ type: "preview-checked" });
+    }, ${PREVIEW_SETTLE_MS});
+  });
 })();
 </script>`;
 
@@ -68,7 +106,7 @@ const OFFLINE_REACT_RUNTIME = `<script>
     rootEl.innerHTML = "";
     rootEl.appendChild(renderNode(vnode));
     for (var i = 0; i < pendingEffects.length; i++) {
-      try { pendingEffects[i](); } catch (e) { console.error(e); }
+      try { pendingEffects[i](); } catch (e) { setTimeout(function() { throw e; }); }
     }
   }
 
@@ -296,9 +334,10 @@ function injectHeadPrelude(html: string, prelude: string): string {
   return `<!doctype html>\n${prelude}\n${stripped}`;
 }
 
-export function buildArtifactSrcDoc(kind: ArtifactKind, content: string): string {
+/** `extraPrelude` is markup of the app's own, placed after the sandbox's guards. */
+export function buildArtifactSrcDoc(kind: ArtifactKind, content: string, extraPrelude = ""): string {
   const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}">`;
-  const prelude = `${cspMeta}\n${ERROR_BRIDGE_SCRIPT}`;
+  const prelude = `${cspMeta}\n${ERROR_BRIDGE_SCRIPT}${extraPrelude}`;
 
   if (kind === "html") {
     return injectHeadPrelude(content, prelude);
@@ -324,7 +363,7 @@ export function buildArtifactSrcDoc(kind: ArtifactKind, content: string): string
     compiled = compileReactArtifact(content);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    return `<!doctype html><html><head>${prelude}${BASE_STYLES}</head><body><script>console.error(${JSON.stringify("JSX compile error: " + msg)});</script><pre style="color:#dc2626">${escapeHtml(msg)}</pre></body></html>`;
+    return `<!doctype html><html><head>${prelude}${BASE_STYLES}</head><body><script>throw new Error(${JSON.stringify("JSX compile error: " + msg).replace(/<\//g, "<\\/")});</script><pre style="color:#dc2626">${escapeHtml(msg)}</pre></body></html>`;
   }
 
   const safeCompiled = compiled.replace(/<\/script/gi, "<\\/script");
@@ -340,7 +379,7 @@ export function buildArtifactSrcDoc(kind: ArtifactKind, content: string): string
     }
     window.__MOUNT_REACT__(Comp);
   } catch (err) {
-    console.error(err && err.message ? err.message : String(err));
+    setTimeout(function() { throw err; });
   }
 })();
 </script></body></html>`;

@@ -36,23 +36,6 @@ export function CommandCard({ part, ctx }: ToolRendererProps) {
 
   const isRunning = part.state === "input-streaming" || part.state === "input-available" || part.state === "approval-responded";
   const isError = part.state === "output-error" || (part.state === "output-available" && (output.exitCode ?? 0) !== 0);
-  const changedFiles = Array.isArray(output.changedFiles) ? output.changedFiles : [];
-
-  const handleOpenFile = async (relPath: string) => {
-    try {
-      await api.workspace.openFile(ctx.conversationId, relPath);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to open file");
-    }
-  };
-
-  const handleRevealFile = async (relPath: string) => {
-    try {
-      await api.workspace.revealFile(ctx.conversationId, relPath);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to reveal file");
-    }
-  };
 
   if (needsApproval && part.approval?.id) {
     return (
@@ -91,6 +74,21 @@ export function CommandCard({ part, ctx }: ToolRendererProps) {
         expanded={expanded}
         onToggle={() => setExpanded((v) => !v)}
       >
+        <CommandOutputBlock part={part} />
+      </ActivityRow>
+
+      <ChangedFiles conversationId={ctx.conversationId} part={part} />
+    </div>
+  );
+}
+
+/** The command, what it printed and how it exited, in a terminal-like block. */
+export function CommandOutputBlock({ part }: { part: ToolRendererProps["part"] }) {
+  const input = (part.input && typeof part.input === "object" ? part.input : {}) as CommandInput;
+  const output = (part.output && typeof part.output === "object" ? part.output : {}) as CommandOutput;
+  const isRunning = part.state === "input-streaming" || part.state === "input-available" || part.state === "approval-responded";
+  return (
+    <>
         <div className="overflow-hidden rounded-[10px] bg-[#1d1d1c] font-mono text-[12px] leading-[1.6] text-[#e8e6e1] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
           <div className="border-b border-white/8 px-3 py-2 text-white/55">
             <span className="text-[#7fd6a4]">$</span> {input.command}
@@ -108,9 +106,32 @@ export function CommandCard({ part, ctx }: ToolRendererProps) {
             {part.errorText}
           </div>
         )}
-      </ActivityRow>
+    </>
+  );
+}
 
-      {changedFiles.length > 0 && (
+/** Files the command wrote, kept in view so they can be opened or revealed. */
+export function ChangedFiles({ conversationId, part }: { conversationId: string; part: ToolRendererProps["part"] }) {
+  const output = (part.output && typeof part.output === "object" ? part.output : {}) as CommandOutput;
+  const changedFiles = Array.isArray(output.changedFiles) ? output.changedFiles : [];
+  const handleOpenFile = async (relPath: string) => {
+    try {
+      await api.workspace.openFile(conversationId, relPath);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to open file");
+    }
+  };
+
+  const handleRevealFile = async (relPath: string) => {
+    try {
+      await api.workspace.revealFile(conversationId, relPath);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to reveal file");
+    }
+  };
+
+  if (changedFiles.length === 0) return null;
+  return (
         <div className="mb-3 mt-2 flex flex-wrap gap-2">
           {changedFiles.map((file) => (
             <div
@@ -143,8 +164,6 @@ export function CommandCard({ part, ctx }: ToolRendererProps) {
             </div>
           ))}
         </div>
-      )}
-    </div>
   );
 }
 

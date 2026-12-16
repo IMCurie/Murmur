@@ -566,7 +566,7 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await input.fill("Explain mass-energy equivalence and build a demo artifact");
     await page.getByTestId("send-btn").click();
 
-    await expect(page.getByTestId("reasoning-part")).toBeVisible();
+    await expect(page.getByTestId("activity-group").first()).toContainText("Analyzing query and building artifact.");
     const citation = page.getByTestId("citation-badge-1");
     await expect(citation).toBeVisible();
     await expect(citation).toHaveAttribute("href", "https://example.com/spec");
@@ -590,7 +590,7 @@ test.describe("Murmur desktop E2E (WebKit)", () => {
     await input.fill("Read /tmp/notes.md");
     await page.getByTestId("send-btn").click();
 
-    await expect(page.getByTestId("skill-chip-pdf-writer")).toContainText("Used skill: pdf-writer");
+    await expect(page.getByTestId("activity-group").first()).toContainText(/Used skill\s*pdf-writer/);
     await expect(page.getByTestId("tool-approval-actions")).toBeVisible();
     await page.getByTestId("tool-approval-actions").getByRole("button", { name: "Allow", exact: true }).click();
 
