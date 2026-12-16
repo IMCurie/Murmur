@@ -40,10 +40,46 @@ func NewCreateTool(store Store, conversationID domain.ConversationID, messageID 
 	}
 }
 
+// sandboxRules tells the model what the preview can run, so a page does not
+// depend on something the sandbox blocks. The app reports preview errors back.
+const sandboxRules = "The preview runs offline in a sandboxed iframe with no network access: " +
+	"put all CSS and JavaScript inline in the one document and load nothing from a URL " +
+	"(no CDN scripts or stylesheets, web fonts, remote images, or fetch); use system fonts, inline SVG and data: URLs. " +
+	"A react artifact is a single module whose default export is the component; it may import only from \"react\" " +
+	"(hooks such as useState, useEffect, useMemo, useRef, useReducer) and a minimal \"recharts\" (BarChart, LineChart). " +
+	"If the preview throws or renders nothing, the error is sent back to you to fix with update_artifact. " +
+	whereShown
+
+// whereShown says where the user sees an artifact, so the model does not point
+// at it with "below" or 👇 from text that comes after its card.
+const whereShown = "The user sees the artifact as a card at the point in your reply where you call this tool, " +
+	"and it opens in a side panel; refer to it by its title, not as above, below or with a pointing emoji."
+
+// freeID returns the id the model asked for, or the first of id-2, id-3, ...
+// that no artifact has yet: ids are shared by every conversation, and a model
+// that names its artifacts "landing-page" in each one should not fail for it.
+// It returns "" when none is free, for the caller to make one up.
+func (t *CreateTool) freeID(ctx context.Context, want domain.ArtifactID) domain.ArtifactID {
+	for n := 1; n <= 20; n++ {
+		cand := want
+		if n > 1 {
+			parsed, err := domain.ParseArtifactID(fmt.Sprintf("%s-%d", want, n))
+			if err != nil {
+				return ""
+			}
+			cand = parsed
+		}
+		if _, _, err := t.store.GetLatestArtifact(ctx, cand); err != nil {
+			return cand
+		}
+	}
+	return ""
+}
+
 func (t *CreateTool) Spec() tools.Spec {
 	return tools.Spec{
 		Name:        tools.NameCreateArtifact,
-		Description: "Create a new standalone artifact (HTML, React, SVG, Mermaid, or Markdown) and display it in the artifact panel.",
+		Description: "Create a new standalone artifact (HTML, React, SVG, Mermaid, or Markdown) and display it in the artifact panel. " + sandboxRules,
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "properties": {
@@ -102,8 +138,9 @@ func (t *CreateTool) Call(ctx context.Context, input json.RawMessage, emit func(
 		if err != nil {
 			return nil, fmt.Errorf("artifact: %w", err)
 		}
-		id = parsed
-	} else {
+		id = t.freeID(ctx, parsed)
+	}
+	if id == "" {
 		u, err := uuid.NewV7()
 		if err != nil {
 			return nil, fmt.Errorf("artifact: generate id: %w", err)
@@ -153,7 +190,7 @@ func NewUpdateTool(store Store, conversationID domain.ConversationID, messageID 
 func (t *UpdateTool) Spec() tools.Spec {
 	return tools.Spec{
 		Name:        tools.NameUpdateArtifact,
-		Description: "Update an existing artifact by replacing its full content or applying targeted old/new text edits, creating a new version.",
+		Description: "Update an existing artifact by replacing its full content or applying targeted old/new text edits, creating a new version. Prefer edits for small fixes. " + sandboxRules,
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "properties": {
@@ -270,7 +307,9 @@ func emitArtifactChunk(emit func(stream.Chunk) error, art domain.Artifact, versi
 		return nil
 	}
 	return emit(stream.DataArtifactChunk{
-		ID: string(art.ID),
+		// One part per version: a message that creates and then updates an
+		// artifact keeps a card for each version instead of merging them.
+		ID: fmt.Sprintf("%s@v%d", art.ID, version),
 		Data: stream.ArtifactData{
 			ArtifactID: art.ID,
 			Version:    version,
@@ -286,10 +325,12 @@ func marshalArtifactResult(art domain.Artifact, version int) (json.RawMessage, e
 		Version    int                 `json:"version"`
 		Title      string              `json:"title"`
 		Kind       domain.ArtifactKind `json:"kind"`
+		Shown      string              `json:"shown"`
 	}{
 		ArtifactID: art.ID,
 		Version:    version,
 		Title:      art.Title,
 		Kind:       art.Kind,
+		Shown:      "Shown to the user as a card at this point in your reply, before anything you write next, and open in the side panel.",
 	})
 }

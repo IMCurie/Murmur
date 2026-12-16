@@ -3,6 +3,8 @@ import {
   ARTIFACT_CSP,
   ARTIFACT_SANDBOX_ATTR,
   buildArtifactSrcDoc,
+  isBreakingIssue,
+  isPreviewMessage,
   buildMCPAppSrcDoc,
   compileReactArtifact,
 } from "./sandbox";
@@ -72,5 +74,31 @@ describe("Artifact sandbox generator", () => {
     expect(doc).toContain("window.mcpApp");
     expect(doc).toContain("tools/call");
     expect(doc).toContain("resources/read");
+  });
+});
+
+describe("preview checks", () => {
+  it("reports errors, blocked resources and blank pages from every preview", () => {
+    const doc = buildArtifactSrcDoc("html", "<p>Hi</p>");
+    expect(doc).toContain('"preview-issue"');
+    expect(doc).toContain("securitypolicyviolation");
+    expect(doc).toContain('issue("blank"');
+    expect(doc).toContain('type: "preview-checked"');
+  });
+
+  it("turns a JSX compile error into an uncaught error, not console noise", () => {
+    const doc = buildArtifactSrcDoc("react", "export default function A() { return <div>; }");
+    expect(doc).toContain("throw new Error(");
+    expect(doc).toContain("JSX compile error");
+  });
+
+  it("tells failures from console output", () => {
+    expect(isBreakingIssue("error")).toBe(true);
+    expect(isBreakingIssue("blocked")).toBe(true);
+    expect(isBreakingIssue("blank")).toBe(true);
+    expect(isBreakingIssue("console")).toBe(false);
+    expect(isPreviewMessage({ source: "chatbot-artifact", type: "preview-checked" })).toBe(true);
+    expect(isPreviewMessage({ jsonrpc: "2.0" })).toBe(false);
+    expect(isPreviewMessage(null)).toBe(false);
   });
 });

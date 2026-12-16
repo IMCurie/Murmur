@@ -52,7 +52,6 @@ export function ToolCard({ part, ctx }: ToolRendererProps) {
   const isRunning = part.state === "input-streaming" || part.state === "input-available" || part.state === "approval-responded";
   const isError = part.state === "output-error";
   const denied = part.state === "output-denied";
-  const mcpApp = detectMCPAppTarget(part);
   const { server, action } = describeTool(part.title || part.toolName);
 
   if (needsApproval && part.approval?.id) {
@@ -92,13 +91,19 @@ export function ToolCard({ part, ctx }: ToolRendererProps) {
       expanded={expanded}
       onToggle={() => setExpanded((v) => !v)}
     >
+      <ToolDetails part={part} ctx={ctx} />
+    </ActivityRow>
+  );
+}
+
+/** What a tool was given and what it returned, with a way into an MCP app it offers. */
+export function ToolDetails({ part, ctx }: ToolRendererProps) {
+  const mcpApp = detectMCPAppTarget(part);
+  return (
+    <>
       {part.input !== undefined && <DetailBlock label="Input">{formatJSON(part.input)}</DetailBlock>}
       {part.output !== undefined && <DetailBlock label="Result">{formatJSON(part.output)}</DetailBlock>}
-      {part.errorText && (
-        <div className="mt-1.5 rounded-[10px] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-3 py-2 text-[12.5px] text-danger">
-          {part.errorText}
-        </div>
-      )}
+      {part.errorText && <ErrorNote>{part.errorText}</ErrorNote>}
       {mcpApp && (
         <Button
           variant="secondary"
@@ -117,6 +122,14 @@ export function ToolCard({ part, ctx }: ToolRendererProps) {
           Open interactive app
         </Button>
       )}
-    </ActivityRow>
+    </>
+  );
+}
+
+export function ErrorNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mt-1.5 rounded-[10px] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-3 py-2 text-[12.5px] text-danger">
+      {children}
+    </div>
   );
 }

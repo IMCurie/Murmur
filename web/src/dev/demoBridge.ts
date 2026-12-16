@@ -14,6 +14,7 @@ const conversations = [
   { id: "c-sync", title: "Designing an offline-first sync engine", minutes: 4, model: SONNET },
   { id: "c-approval", title: "Read my project notes", minutes: 38, model: SONNET },
   { id: "c-empty", title: "Quarterly report as a .docx", minutes: 95, model: GPT },
+  { id: "c-landing", title: "Landing page for a desktop app", minutes: 120, model: DEEPSEEK },
   { id: "c-4", title: "Why is my SwiftUI list stuttering?", minutes: 60 * 26, model: GPT },
   { id: "c-5", title: "Kyoto itinerary, 4 days in November", minutes: 60 * 30, model: SONNET },
   { id: "c-6", title: "Explain CRDTs like I'm a backend dev", minutes: 60 * 24 * 3, model: DEEPSEEK },
@@ -221,6 +222,71 @@ function docxDetail(): ConversationDetail {
   };
 }
 
+const LANDING_SUMMARY = `做好了，已在 artifact 面板里打开。
+
+**设计思路**
+
+深色、安静、带一点波形脉动：标题下方一排渐变的竖条会像呼吸一样轻微律动，呼应名字。
+
+**页面结构**
+
+| 区块 | 内容 |
+|---|---|
+| Hero | 大标题 + 一句架构说明 + 一个**仿 macOS 窗口的应用模型**（侧边栏线程、折叠的 reasoning 块、MCP OAuth 的 mermaid artifact 卡片、composer 里的 provider 选择） |
+| Core capabilities | 六张卡，逐条对应 README 的六个子系统，底部附上对应的 \`internal/\` / \`web/\` 路径 |
+| Process model | 左右两栏的进程模型图：Go 服务层 ↔ \`mygo.ts\` bindings + Channel streams ↔ React 19 WebView |
+| Quick start | 四行命令 + 前置条件；另外一块测试命令 + CI 验证范围 |
+| CTA + footer | 收尾 |
+
+**几个细节**
+
+- 命令块带 **复制按钮**，点一下写进剪贴板
+- 应用窗口有随滚动衰减的 3D 倾斜（\`rotateX\` 从 6° 归零），移动端自动关闭
+- 配色用的是 teal → sky → violet 的冷调三段渐变`;
+
+function landingDetail(): ConversationDetail {
+  return {
+    conversation: conv("c-landing", "m-a4"),
+    model: DEEPSEEK,
+    messages: [
+      {
+        id: "m-u4",
+        conversationId: "c-landing",
+        parentId: null,
+        role: "user",
+        parts: [{ type: "text", text: "帮我给这个桌面应用做一个 landing page。" }],
+        status: "complete",
+        createdAt: ago(121),
+      },
+      {
+        id: "m-a4",
+        conversationId: "c-landing",
+        parentId: "m-u4",
+        role: "assistant",
+        model: DEEPSEEK,
+        parts: [
+          { type: "step-start" },
+          { type: "text", text: "明白了——这是一个 macOS 13+ 的桌面 AI 聊天客户端，用 Go（MyGo）+ React 19 单进程架构。我来做一个完整的 landing page。", state: "done" },
+          {
+            type: "tool-create_artifact",
+            toolCallId: "t-art",
+            state: "output-available",
+            input: { id: "art-sim", title: "Landing page", kind: "html", content: SIM_HTML },
+            output: { artifactId: "art-sim", version: 1, title: "Landing page", kind: "html" },
+          },
+          { type: "data-artifact", data: { artifactId: "art-sim", version: 1, title: "Landing page", kind: "html" } },
+          { type: "step-start" },
+          { type: "text", text: LANDING_SUMMARY, state: "done" },
+        ],
+        status: "complete",
+        createdAt: ago(120),
+      },
+    ],
+    branches: {},
+    runState: "idle",
+  };
+}
+
 const SIM_HTML = `<!doctype html><html><head><style>
 body{margin:0;font:14px -apple-system,system-ui;background:#0b0d12;color:#e7e9ee;display:grid;place-items:center;height:100vh}
 .wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:min(560px,90vw)}
@@ -331,7 +397,104 @@ const DEMO_REPO_SKILLS: RemoteCandidate[] = [
 const STREAM_TEXT =
   "Good question. A stutter in a SwiftUI `List` almost always comes from one of three places:\n\n1. **Identity churn.** If `id:` changes on every update, SwiftUI rebuilds rows instead of diffing them.\n2. **Heavy `body`.** Formatting dates or decoding images inside `body` runs on every scroll frame.\n3. **Unbounded images.** Decode thumbnails off the main thread and cache them by size.\n\nStart with Instruments' SwiftUI template and look for rows whose `body` count climbs while you scroll.";
 
+/** Artifacts the demo replies save, by id: each entry is one version's content. */
+const demoArtifacts = new Map<string, { conversationId: string; title: string; versions: string[] }>();
+
+/** The landing page's first version has a bug, so its preview fails and goes back for a fix. */
+const LANDING_BUG = "renderStats(document.querySelector('.ok'));";
+const LANDING_FIX = "document.body.dataset.ready = 'true';";
+const LANDING_SECTIONS = [
+  ["Sync that converges", "Every device replays the same log, so two phones never disagree."],
+  ["Offline first", "Write without a connection; changes go out when you are back."],
+  ["Private by default", "Notes are encrypted on the device before they leave it."],
+  ["Fast everywhere", "Opens instantly, even with ten thousand notes."],
+  ["Plain text", "Export everything as Markdown whenever you like."],
+  ["Made for teams", "Share a notebook and see edits arrive live."],
+];
+const LANDING_HTML = `<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>Notes</title>
+<style>
+body{margin:0;font:15px/1.6 -apple-system,system-ui,sans-serif;background:#0b1020;color:#e8ebf4}
+.hero{padding:72px 32px 48px;text-align:center;background:radial-gradient(60% 80% at 50% 0%,#1d2a5a,transparent)}
+.hero h1{margin:0 0 12px;font-size:44px;letter-spacing:-.02em}
+.hero p{margin:0 auto 28px;max-width:520px;color:#a9b2cc}
+.btn{display:inline-block;padding:11px 22px;border-radius:999px;background:#5b7cfa;color:#fff;font-weight:600;text-decoration:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;padding:16px 32px 64px;max-width:960px;margin:0 auto}
+.card{padding:20px;border-radius:16px;background:#141a30;border:1px solid #232b4a}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{margin:0;color:#a9b2cc;font-size:14px}
+footer{padding:32px;text-align:center;color:#6f7896;font-size:13px}
+</style></head>
+<body>
+<section class="hero">
+  <h1>你的笔记，在每台设备上都一样</h1>
+  <p>离线可写、自动同步、端到端加密。一个为长期写作准备的笔记应用。</p>
+  <a class="btn" href="#">免费开始</a>
+</section>
+<section class="grid">
+${LANDING_SECTIONS.map(([h, p]) => `  <div class="card">\n    <h3>${h}</h3>\n    <p>${p}</p>\n  </div>`).join("\n")}
+</section>
+<footer>© 2026 Notes · 演示页面</footer>
+<script>${LANDING_BUG}</script>
+</body></html>`;
+
+/** Streams a create_artifact or update_artifact call the way a model does: input first, in small pieces. */
+async function streamArtifactReply(req: SendRequest, out: BridgeChannel<unknown>) {
+  const push = (c: unknown) => (out as unknown as { push(v: unknown): void }).push(c);
+  const text = req.userMessage?.text ?? "";
+  const fixing = text.startsWith("The preview of the artifact");
+  const callId = `call-${Math.random().toString(36).slice(2)}`;
+  const say = (id: string, words: string) => {
+    push({ type: "text-start", id });
+    push({ type: "text-delta", id, delta: words });
+    push({ type: "text-end", id });
+  };
+
+  push({ type: "start", messageId: `m-${Math.random().toString(36).slice(2)}` });
+  push({ type: "start-step" });
+  push({ type: "reasoning-start", id: "r1" });
+  const thought = fixing
+    ? "The preview calls renderStats, which is never defined. Replace that call with a one-line edit."
+    : "Planning a dark hero with a feature grid. Keep it one self-contained file: inline CSS, system fonts, no CDN.";
+  for (const w of thought.split(/(?<= )/)) {
+    if (out.closed) return;
+    push({ type: "reasoning-delta", id: "r1", delta: w });
+    await sleep(35);
+  }
+  push({ type: "reasoning-end", id: "r1" });
+  say("t1", fixing ? "预览报错是因为调用了一个没定义的函数，我来修掉。" : "我来做一个完整的 landing page。");
+
+  const toolName = fixing ? "update_artifact" : "create_artifact";
+  const input = fixing
+    ? { artifactId: "landing", edits: [{ old: LANDING_BUG, new: LANDING_FIX }] }
+    : { id: "landing", title: "Landing page", kind: "html", content: LANDING_HTML };
+  const args = JSON.stringify(input);
+  push({ type: "tool-input-start", toolCallId: callId, toolName });
+  for (let i = 0; i < args.length; i += 12) {
+    if (out.closed) return;
+    push({ type: "tool-input-delta", toolCallId: callId, inputTextDelta: args.slice(i, i + 12) });
+    if (i % 24 === 0) await sleep(fixing ? 40 : 45);
+  }
+  push({ type: "tool-input-available", toolCallId: callId, toolName, input });
+  await sleep(150);
+
+  const art = demoArtifacts.get("landing") ?? { conversationId: req.conversationId, title: "Landing page", versions: [] };
+  const prev = art.versions[art.versions.length - 1] ?? "";
+  art.versions.push(fixing ? prev.replace(LANDING_BUG, LANDING_FIX) : LANDING_HTML);
+  demoArtifacts.set("landing", art);
+  const output = { artifactId: "landing", version: art.versions.length, title: art.title, kind: "html" };
+  push({ type: "tool-output-available", toolCallId: callId, output });
+  push({ type: "data-artifact", id: `landing@v${output.version}`, data: output });
+  push({ type: "finish-step" });
+  push({ type: "start-step" });
+  say("t2", fixing ? "修好了，预览现在能正常渲染。" : "做好了，已在右侧打开。");
+  push({ type: "finish-step" });
+  push({ type: "finish", finishReason: "stop" });
+  out.close();
+}
+
 async function streamReply(req: SendRequest, out: BridgeChannel<unknown>) {
+  if (/artifact|landing|页面|The preview of the artifact/i.test(req.userMessage?.text ?? "")) return streamArtifactReply(req, out);
   const push = (c: unknown) => (out as unknown as { push(v: unknown): void }).push(c);
   push({ type: "start", messageId: `m-${Math.random().toString(36).slice(2)}` });
   push({ type: "start-step" });
@@ -381,6 +544,7 @@ export function createDemoBridge(): ChatbotBridge {
         if (id === "c-sync") return syncDetail();
         if (id === "c-approval") return approvalDetail();
         if (id === "c-empty") return docxDetail();
+        if (id === "c-landing") return landingDetail();
         return { conversation: conv(id), model: SONNET, messages: [], branches: {}, runState: "idle" };
       },
       switchBranch: async () => syncDetail(),
@@ -445,10 +609,20 @@ export function createDemoBridge(): ChatbotBridge {
       readResource: async (_s, uri) => ({ uri, text: "" }),
     },
     artifacts: {
-      get: async (id, version) => ({
+      get: async (id, version) => {
+        const saved = demoArtifacts.get(id);
+        if (saved) {
+          const v = version || saved.versions.length;
+          return {
+            artifact: { id, conversationId: saved.conversationId, kind: "html", title: saved.title },
+            version: { artifactId: id, version: v, messageId: "m", content: saved.versions[v - 1] ?? "", createdAt: ago(0) },
+          };
+        }
+        return {
         artifact: { id, conversationId: "c-sync", kind: "html", title: "Sync simulator" },
         version: { artifactId: id, version: version || 2, messageId: "m-a1", content: SIM_HTML, createdAt: ago(4) },
-      }),
+        };
+      },
       listByConversation: async () => [],
       listVersions: async (id) => [1, 2].map((v) => ({ artifactId: id, version: v, messageId: "m-a1", content: SIM_HTML, createdAt: ago(4) })),
     },

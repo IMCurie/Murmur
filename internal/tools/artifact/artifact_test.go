@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/IMCurie/ai-chatbot/internal/domain"
@@ -71,9 +72,13 @@ func TestCreateAndUpdateArtifactFullAndPartialEdits(t *testing.T) {
 		Version    int                 `json:"version"`
 		Title      string              `json:"title"`
 		Kind       domain.ArtifactKind `json:"kind"`
+		Shown      string              `json:"shown"`
 	}
 	if err := json.Unmarshal(createOut, &created); err != nil {
 		t.Fatalf("unmarshal createOut: %v", err)
+	}
+	if !strings.Contains(created.Shown, "card at this point in your reply") {
+		t.Fatalf("create result should tell the model where the card is: %q", created.Shown)
 	}
 	if created.ArtifactID != "snake-game" || created.Version != 1 || created.Kind != domain.ArtifactHTML {
 		t.Fatalf("unexpected create result: %+v", created)
@@ -121,6 +126,13 @@ func TestCreateAndUpdateArtifactFullAndPartialEdits(t *testing.T) {
 	if len(chunks) != 3 {
 		t.Fatalf("expected 3 DataArtifactChunks total, got %d", len(chunks))
 	}
+	// Each version is its own part, so a reply that creates and then updates
+	// an artifact keeps one card per version.
+	for i, want := range []string{"snake-game@v1", "snake-game@v2", "snake-game@v3"} {
+		if got := chunks[i].(stream.DataArtifactChunk).ID; got != want {
+			t.Fatalf("chunk %d id = %q, want %q", i, got, want)
+		}
+	}
 
 	if _, err := updateTool.Call(context.Background(), json.RawMessage(`{
 		"artifactId": "snake-game",
@@ -135,5 +147,37 @@ func TestCreateAndUpdateArtifactFullAndPartialEdits(t *testing.T) {
 		"content": "hijack"
 	}`), emit); err == nil {
 		t.Fatal("expected cross-conversation artifact update to be rejected")
+	}
+}
+
+func TestCreateArtifactPicksAFreeIDWhenTheRequestedOneIsTaken(t *testing.T) {
+	store := newMemoryArtifactStore()
+	call := func(conv domain.ConversationID) domain.ArtifactID {
+		t.Helper()
+		tool := artifact.NewCreateTool(store, conv, domain.NewMessageID())
+		out, err := tool.Call(context.Background(), json.RawMessage(`{"id":"landing","title":"Landing","kind":"html","content":"<p>hi</p>"}`), func(stream.Chunk) error { return nil })
+		if err != nil {
+			t.Fatalf("create_artifact: %v", err)
+		}
+		var res struct {
+			ArtifactID domain.ArtifactID `json:"artifactId"`
+		}
+		if err := json.Unmarshal(out, &res); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return res.ArtifactID
+	}
+
+	if got := call(domain.NewConversationID()); got != "landing" {
+		t.Fatalf("first create: got id %q, want landing", got)
+	}
+	if got := call(domain.NewConversationID()); got != "landing-2" {
+		t.Fatalf("second create: got id %q, want landing-2", got)
+	}
+	if got := call(domain.NewConversationID()); got != "landing-3" {
+		t.Fatalf("third create: got id %q, want landing-3", got)
+	}
+	if len(store.artifacts) != 3 {
+		t.Fatalf("want 3 artifacts, got %d", len(store.artifacts))
 	}
 }
