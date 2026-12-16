@@ -139,6 +139,25 @@ describe("ActivityGroup", () => {
   });
 });
 
+describe("nothing said twice", () => {
+  it("shows a short thought in full, with nothing to open", () => {
+    show([{ type: "reasoning", state: "done", text: "I need to understand the repo before I can design a landing page for it, so I'll fetch it first." }]);
+    const g = screen.getByTestId("activity-group");
+    expect(g.textContent).toBe("I need to understand the repo before I can design a landing page for it, so I'll fetch it first.");
+    expect(g.querySelector("button")).toBeNull();
+  });
+
+  it("sums up a tool and a thought instead of repeating the tool above its own row", () => {
+    show([fetch, { type: "reasoning", state: "done", text: "The page is going to be in Chinese." }]);
+    expect(header().textContent).toBe("Fetched a page");
+    fireEvent.click(header());
+    expect(screen.getAllByTestId("step-web_fetch")).toHaveLength(1);
+    const t = screen.getByTestId("step-thought");
+    expect(t.textContent).toBe("The page is going to be in Chinese.");
+    expect(t.querySelector("button")).toBeNull();
+  });
+});
+
 describe("artifacts in a reply", () => {
   it("draws each artifact where its tool call is, with the text after it", () => {
     show([thought, create, card("landing", 1), text("Made it.")]);

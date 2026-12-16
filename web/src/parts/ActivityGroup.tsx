@@ -118,6 +118,11 @@ function opening(text: string, finished: boolean): string {
   return clean(shortenUrls(out));
 }
 
+/** Whether a thought's title is all of it, so opening it would only say it again. */
+export function titleSaysAll(text: string): boolean {
+  return !headings(text).length && thoughtTitle(text) === clean(shortenUrls(text));
+}
+
 /** The thought's opening line, which is what it set out to do. */
 export function thoughtTitle(text: string): string {
   const heading = headings(text)[0];
@@ -292,6 +297,13 @@ function StepRow({ raw, ctx }: { raw: unknown; ctx: PartRenderContext }) {
   if (!tool) {
     const text = asPart(raw).text ?? "";
     if (!text.trim()) return null;
+    // A short thought is all in its title: it reads in full, with nothing to open.
+    if (titleSaysAll(text))
+      return (
+        <div data-testid="step-thought" className="px-3.5 py-2.5 text-[14px] text-fg-2">
+          {thoughtTitle(text)}
+        </div>
+      );
     return (
       <div data-testid="step-thought">
         <RowButton onClick={() => setOpen(!open)} expanded={open}>
@@ -342,6 +354,15 @@ export function ActivityGroup({ parts, active, ctx }: { parts: Indexed[]; active
 
   if (tools.length === 0 && !thoughts.some((t) => t.trim()) && !active) return null;
 
+  // A short thought on its own is its own line, in full: there is nothing more to open.
+  const thoughtOnly = thoughts.join("\n\n");
+  if (!active && tools.length === 0 && titleSaysAll(thoughtOnly))
+    return (
+      <div data-testid="activity-group" className="my-3 py-0.5 text-[14px] text-fg-2 first:mt-0">
+        {thoughtTitle(thoughtOnly)}
+      </div>
+    );
+
   let label: ReactNode;
   if (active && currentTool) {
     label = (
@@ -353,9 +374,10 @@ export function ActivityGroup({ parts, active, ctx }: { parts: Indexed[]; active
   } else if (active) {
     const now = thoughtNow(asPart(current).text ?? "");
     label = <span className={cn("min-w-0 truncate", !now && "text-shimmer")}>{now || "Thinking"}</span>;
-  } else if (tools.length === 1) {
-    label = <StepText step={describeStep(tools[0]!)} failed={tools[0]!.state === "output-error"} />;
-  } else if (tools.length > 1) {
+  } else if (solo) {
+    label = <StepText step={describeStep(solo)} failed={solo.state === "output-error"} />;
+  } else if (tools.length > 0) {
+    // The list names each step, so the line above it says what they came to, not the first of them again.
     label = <span className="min-w-0 truncate">{summarizeSteps(raws)}</span>;
   } else {
     label = <span className="min-w-0 truncate">{thoughtTitle(thoughts.join("\n")) || "Thought"}</span>;
