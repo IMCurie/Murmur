@@ -7,7 +7,7 @@ import { Button } from "../../ui/Button";
 import { ModalDialog } from "../../ui/Dialog";
 import { count } from "../../ui/format";
 import { Menu, MenuGroupLabel, MenuPopup, MenuSeparator, menuItemClass } from "../../ui/Menu";
-import { codeInputProps, dangerItemClass, Group, GroupRow, RowMenu, SettingsHeader, StatusText } from "../../ui/Settings";
+import { codeInputProps, dangerItemClass, Group, GroupRow, RowMenu, SettingsHeader, StatusDot } from "../../ui/Settings";
 import { Switch } from "../../ui/Switch";
 import { formatJson, formFromServer, IMPORT_PLACEHOLDER, MCP_STATE, uniqueServerId, type McpFormState } from "./mcpForm";
 import { McpServerDetail } from "./McpServerDetail";
@@ -73,7 +73,7 @@ export function McpTab() {
           <Menu.Root>
             <Menu.Trigger
               data-testid="mcp-add-btn"
-              className="focus-ring macos-no-drag inline-flex h-7 cursor-default items-center gap-1.5 rounded-[7px] bg-accent px-2.5 text-[12.5px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] hover:brightness-[1.06]"
+              className="focus-ring macos-no-drag inline-flex h-7 cursor-default items-center gap-1.5 rounded-[7px] bg-accent px-2.5 text-[12.5px] font-medium text-accent-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] transition-[filter,scale] duration-150 ease-[var(--ease-out)] hover:brightness-[1.06] active:scale-[0.97] active:brightness-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Server
@@ -108,9 +108,6 @@ export function McpTab() {
       {loaded && servers.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-[10px] bg-raised px-6 py-8 text-center shadow-raised dark:bg-white/[0.04]">
           <div className="text-[13px] font-medium text-fg">No servers yet</div>
-          <p className="max-w-[360px] text-[12.5px] text-fg-3">
-            MCP servers give models tools: files, search, issue trackers and more. Add one by hand, or paste the JSON from a server's README.
-          </p>
           <div className="mt-2 flex gap-2">
             <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
               Import JSON…
@@ -136,21 +133,16 @@ export function McpTab() {
                     className="min-w-0 flex-1 cursor-default text-left"
                   >
                     <GroupRow
+                      icon={<StatusDot tone={state.tone} label={state.label} />}
                       title={item.server.name}
-                      hint={[item.server.name, item.status.error || target].filter(Boolean).join("\n")}
+                      hint={[
+                        item.server.name,
+                        item.status.state === "ready" ? count(item.toolCount, "tool", "tools") : state.label,
+                        item.status.error || target,
+                      ]
+                        .filter(Boolean)
+                        .join("\n")}
                       tags={item.server.autoApprove && <span className="rounded-[4px] bg-hover px-1 text-[10.5px] font-medium text-fg-3">Auto</span>}
-                      detail={
-                        <>
-                          <StatusText tone={state.tone}>
-                            {item.status.state === "ready" ? count(item.toolCount, "tool", "tools") : state.label}
-                          </StatusText>
-                          {item.status.error ? (
-                            <span className="text-danger"> · {item.status.error}</span>
-                          ) : (
-                            <span className="font-mono"> · {target}</span>
-                          )}
-                        </>
-                      }
                     >
                       <ChevronRight className="h-4 w-4 text-fg-3" />
                     </GroupRow>
@@ -230,9 +222,6 @@ function ImportJsonDialog({
   return (
     <ModalDialog open={open} onOpenChange={(o) => !o && onClose()} title="Import MCP Servers" className="w-[min(94vw,600px)]">
       <div className="space-y-3">
-        <p className="text-[12.5px] text-fg-3">
-          Paste the <code className="font-mono text-[12px]">mcpServers</code> block from a server's README, Claude Desktop, Cursor or VS Code.
-        </p>
         <textarea
           data-testid="mcp-import-json-input"
           aria-label="mcpServers JSON"
@@ -343,9 +332,6 @@ function ImportPreviewDialog({ preview, onClose }: { preview: MCPImportPreviewDT
                       <span className="rounded-[4px] bg-hover px-1 font-mono text-[10.5px] text-fg-3">{t.kind}</span>
                     </div>
                     <div className="font-mono text-[11.5px] text-fg-2 wrap-anywhere">{target}</div>
-                    {row.envKeys && row.envKeys.length > 0 && (
-                      <div className="mt-0.5 font-mono text-[11px] text-fg-3">env: {row.envKeys.join(", ")}</div>
-                    )}
                     {row.warnings?.map((w) => (
                       <div key={w} className="mt-0.5 text-[11.5px] text-warning">
                         {w}

@@ -8,10 +8,10 @@ export const Menu = BaseMenu;
 export const ContextMenu = BaseContextMenu;
 
 export const menuPopupClass =
-  "macos-no-drag z-50 min-w-[200px] origin-[var(--transform-origin)] rounded-[11px] bg-raised p-[5px] text-[13px] text-fg shadow-popover outline-none transition-[opacity,transform] duration-150 ease-[var(--ease-out)] data-[ending-style]:duration-100 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 dark:bg-[#2b2b2a]";
+  "macos-no-drag z-50 min-w-[200px] origin-[var(--transform-origin)] rounded-[11px] bg-raised p-[5px] text-[13px] text-fg shadow-popover outline-none transition-[opacity,scale] duration-150 ease-[var(--ease-out)] data-[ending-style]:duration-100 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 dark:bg-[#2f2f2f]";
 
 export const menuItemClass =
-  "flex h-[28px] cursor-default select-none items-center gap-2 rounded-[6px] px-2 outline-none data-[highlighted]:bg-accent data-[highlighted]:text-white [&[data-highlighted]_*]:text-white";
+  "flex h-[28px] cursor-default select-none items-center gap-2 rounded-[6px] px-2 outline-none data-[highlighted]:bg-pressed";
 
 export function MenuPopup({
   children,

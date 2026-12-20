@@ -36,6 +36,7 @@ type RunManager struct {
 	flushInterval         time.Duration
 	onRunState            func(domain.ConversationID, domain.RunState)
 	onConversationChanged func(domain.ConversationID)
+	onModelsChanged       func(domain.ProviderID)
 
 	stopMu sync.Mutex
 
@@ -85,6 +86,7 @@ func NewRunManager(cfg Config) (*RunManager, error) {
 		flushInterval:         flushInterval,
 		onRunState:            cfg.OnRunState,
 		onConversationChanged: cfg.OnConversationChanged,
+		onModelsChanged:       cfg.OnModelsChanged,
 		rootCtx:               rootCtx,
 		rootCancel:            rootCancel,
 		starting:              make(map[domain.ConversationID]struct{}),
@@ -140,6 +142,7 @@ func (m *RunManager) Start(ctx context.Context, req StartRequest) (*Run, error) 
 		manager:       m,
 		convID:        req.ConversationID,
 		assistantMsg:  prep.assistantMsg,
+		startedAt:     time.Now(),
 		prefixBranch:  prep.prefixBranch,
 		trigger:       req.Trigger,
 		model:         prep.model,
@@ -153,12 +156,18 @@ func (m *RunManager) Start(ctx context.Context, req StartRequest) (*Run, error) 
 		policies:      prep.policies,
 		assembler:     stream.NewAssembler(prep.assistantMsg.Parts),
 		usage:         prep.initialUsage,
+		knownToReason: prep.reasons,
 		ctx:           runCtx,
 		cancel:        runCancel,
 		done:          make(chan struct{}),
 		state:         domain.RunStarting,
 		notify:        make(chan struct{}),
 	}
+	var summarize summarizeFunc
+	if prep.summarize {
+		summarize = m.thoughtSummarizer(prep.model)
+	}
+	run.thoughts = newThoughtWatcher(runCtx, prep.assistantMsg.Parts, lastUserText(prep.prefixBranch), summarize, run.emit)
 
 	delete(m.starting, req.ConversationID)
 	m.runs[req.ConversationID] = run
@@ -324,6 +333,8 @@ type preparedRun struct {
 	toolbox      *runToolbox
 	policies     map[string]domain.ApprovalMode
 	initialUsage domain.Usage
+	summarize    bool
+	reasons      bool // the model is known to think
 }
 
 func (m *RunManager) prepareRun(ctx context.Context, req StartRequest) (*preparedRun, error) {
@@ -391,6 +402,8 @@ func (m *RunManager) prepareRun(ctx context.Context, req StartRequest) (*prepare
 		toolbox:      toolbox,
 		policies:     policies,
 		initialUsage: initialUsage,
+		summarize:    settings.SummarizeThinking,
+		reasons:      caps.Reasoning,
 	}, nil
 }
 
@@ -605,6 +618,26 @@ func (m *RunManager) newAdapter(ctx context.Context, providerID domain.ProviderI
 		return m.adapterFactory(cfg, apiKey)
 	}
 	return m.providers.New(cfg, apiKey)
+}
+
+// learnReasoning marks a model that was not known to think as one that does,
+// once a reply from it holds thinking, so the app offers its thinking options.
+func (m *RunManager) learnReasoning(ref domain.ModelRef, parts []domain.Part) {
+	thought := false
+	for _, p := range parts {
+		if rp, ok := p.(domain.ReasoningPart); ok && strings.TrimSpace(rp.Text) != "" {
+			thought = true
+			break
+		}
+	}
+	if !thought {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), persistTimeout)
+	defer cancel()
+	if changed, err := m.store.MarkModelReasoning(ctx, ref); err == nil && changed && m.onModelsChanged != nil {
+		m.onModelsChanged(ref.Provider)
+	}
 }
 
 func (m *RunManager) resolveModelCaps(ctx context.Context, ref domain.ModelRef) domain.ModelCaps {

@@ -30,6 +30,8 @@ type MessageDTO struct {
 	Status         domain.MessageStatus `json:"status"`
 	ErrorText      string               `json:"errorText,omitempty"`
 	CreatedAt      time.Time            `json:"createdAt"`
+	// DurationMs is how long a reply worked.
+	DurationMs int64 `json:"durationMs,omitempty"`
 }
 
 type BranchSiblings struct {
@@ -339,5 +341,6 @@ func toMessageDTO(msg domain.Message) (MessageDTO, error) {
 		Status:         msg.Status,
 		ErrorText:      msg.ErrorText,
 		CreatedAt:      msg.CreatedAt,
+		DurationMs:     msg.DurationMs,
 	}, nil
 }

@@ -1,8 +1,7 @@
 import type { ArtifactKind } from "../bridge/mygo";
-import { countLines, findArtifactDraft } from "../features/artifact/draft";
+import { findArtifactDraft } from "../features/artifact/draft";
 import { useUIStore, type ArtifactDraft } from "../stores/uiStore";
-import { ArtifactLine, ArtifactTile, kindLine, plural, useViewing } from "./ArtifactCard";
-import { Elapsed } from "./Elapsed";
+import { ArtifactLine, ArtifactTile, plural, useViewing } from "./ArtifactCard";
 import { ToolCard } from "./ToolCard";
 import type { ToolRendererProps } from "./types";
 
@@ -63,13 +62,11 @@ export function ArtifactToolCard(props: ToolRendererProps) {
             `Updated to v${out.version ?? "?"}`
           )
         }
-        trailing={writing ? <Elapsed className="ml-auto" /> : undefined}
       />
     );
   }
 
   if (writing) {
-    const lines = draft?.content ? countLines(draft.content) : 0;
     return (
       <ArtifactTile
         testId="artifact-streaming"
@@ -78,18 +75,10 @@ export function ArtifactToolCard(props: ToolRendererProps) {
         kind={kind}
         active={active}
         onOpen={open}
-        sub={
-          <>
-            <span className="text-shimmer">{lines > 0 ? "Writing" : "Starting"}</span>
-            {lines > 0 && ` · ${plural(lines, "line")}`}
-            <Elapsed prefix=" · " />
-          </>
-        }
       />
     );
   }
 
-  const lines = typeof input.content === "string" ? countLines(input.content) : 0;
   return (
     <ArtifactTile
       testId={`artifact-card-${out.artifactId ?? part.toolCallId}`}
@@ -97,7 +86,6 @@ export function ArtifactToolCard(props: ToolRendererProps) {
       kind={kind}
       active={active}
       onOpen={open}
-      sub={[kindLine(kind), lines > 0 ? plural(lines, "line") : "", (out.version ?? 1) > 1 ? `v${out.version}` : ""].filter(Boolean).join(" · ")}
     />
   );
 }

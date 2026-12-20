@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 
@@ -62,7 +64,7 @@ func New(cfg domain.ProviderConfig, apiKey string) (core.Adapter, error) {
 func (a *Adapter) Validate(ctx context.Context) error {
 	_, err := a.client.Models.List(ctx)
 	if err != nil {
-		return fmt.Errorf("%s validate: %w", a.cfg.Kind, err)
+		return fmt.Errorf("%s validate: %w", a.cfg.Kind, explain(err))
 	}
 	return nil
 }
@@ -70,19 +72,23 @@ func (a *Adapter) Validate(ctx context.Context) error {
 func (a *Adapter) ListModels(ctx context.Context) ([]domain.ModelInfo, error) {
 	page, err := a.client.Models.List(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("%s list models: %w", a.cfg.Kind, err)
+		return nil, fmt.Errorf("%s list models: %w", a.cfg.Kind, explain(err))
 	}
 	var out []domain.ModelInfo
 	for page != nil {
 		for _, m := range page.Data {
+			caps, window := inferModelCaps(a.cfg.Kind, m.ID), inferContextWindow(m.ID)
+			if meta, ok := parseModelMeta(m.RawJSON()); ok {
+				caps, window = meta.apply(caps, window)
+			}
 			out = append(out, domain.ModelInfo{
 				Ref: domain.ModelRef{
 					Provider: a.cfg.ID,
 					Model:    m.ID,
 				},
 				DisplayName:   m.ID,
-				ContextWindow: inferContextWindow(m.ID),
-				Caps:          inferModelCaps(a.cfg.Kind, m.ID),
+				ContextWindow: window,
+				Caps:          caps,
 				Enabled:       true,
 			})
 		}
@@ -92,6 +98,48 @@ func (a *Adapter) ListModels(ctx context.Context) ([]domain.ModelInfo, error) {
 		}
 	}
 	return out, nil
+}
+
+// modelMeta is what a model list such as OpenRouter's says about each model
+// beyond its id: the request parameters it takes and the input it reads.
+type modelMeta struct {
+	ContextLength       int      `json:"context_length"`
+	SupportedParameters []string `json:"supported_parameters"`
+	Architecture        struct {
+		InputModalities []string `json:"input_modalities"`
+	} `json:"architecture"`
+}
+
+func parseModelMeta(raw string) (modelMeta, bool) {
+	var meta modelMeta
+	if raw == "" || json.Unmarshal([]byte(raw), &meta) != nil || meta.SupportedParameters == nil {
+		return modelMeta{}, false
+	}
+	return meta, true
+}
+
+// apply puts what the list says over what the model's name suggests.
+func (m modelMeta) apply(caps domain.ModelCaps, window int) (domain.ModelCaps, int) {
+	has := func(list []string, want ...string) bool {
+		for _, v := range list {
+			for _, w := range want {
+				if v == w {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	caps.Reasoning = has(m.SupportedParameters, "reasoning", "include_reasoning", "reasoning_effort")
+	caps.Tools = has(m.SupportedParameters, "tools")
+	if m.Architecture.InputModalities != nil {
+		caps.Vision = has(m.Architecture.InputModalities, "image")
+		caps.PDF = has(m.Architecture.InputModalities, "file")
+	}
+	if m.ContextLength > 0 {
+		window = m.ContextLength
+	}
+	return caps, window
 }
 
 func inferContextWindow(modelID string) int {
@@ -145,6 +193,40 @@ func (a *Adapter) Step(ctx context.Context, req core.StepRequest, emit func(stre
 		return core.StepResult{Finish: core.FinishError}, err
 	}
 
+	emitted := false
+	counted := func(c stream.Chunk) error {
+		emitted = true
+		return emit(c)
+	}
+	res, err := a.step(ctx, params, counted)
+	// A server that does not take reasoning_effort refuses the request before
+	// it streams anything; the model may think anyway, so ask again without it.
+	if err != nil && !emitted && params.ReasoningEffort != "" && isBadRequest(err) && ctx.Err() == nil {
+		params.ReasoningEffort = ""
+		return a.step(ctx, params, emit)
+	}
+	return res, err
+}
+
+// explain adds what the server said to an API error, which the SDK leaves out
+// of the error's text: "402 Payment Required" alone does not say why.
+func explain(err error) error {
+	var apiErr *sdk.Error
+	if errors.As(err, &apiErr) {
+		if msg := strings.TrimSpace(apiErr.Message); msg != "" {
+			return fmt.Errorf("%w: %s", err, msg)
+		}
+	}
+	return err
+}
+
+// isBadRequest reports whether the server refused a request as malformed.
+func isBadRequest(err error) bool {
+	var apiErr *sdk.Error
+	return errors.As(err, &apiErr) && (apiErr.StatusCode == http.StatusBadRequest || apiErr.StatusCode == http.StatusUnprocessableEntity)
+}
+
+func (a *Adapter) step(ctx context.Context, params sdk.ChatCompletionNewParams, emit func(stream.Chunk) error) (core.StepResult, error) {
 	s := a.client.Chat.Completions.NewStreaming(ctx, params)
 	defer s.Close()
 
@@ -173,6 +255,40 @@ func (a *Adapter) Step(ctx context.Context, req core.StepRequest, emit func(stre
 		textOpen = false
 		return emit(stream.TextEndChunk{ID: textID})
 	}
+	sayReasoning := func(delta string) error {
+		if !reasoningOpen {
+			reasoningOpen = true
+			if err := emit(stream.ReasoningStartChunk{ID: reasoningID}); err != nil {
+				return err
+			}
+		}
+		return emit(stream.ReasoningDeltaChunk{ID: reasoningID, Delta: delta})
+	}
+	sayText := func(delta string) error {
+		if err := closeReasoning(); err != nil {
+			return err
+		}
+		if !textOpen {
+			textOpen = true
+			if err := emit(stream.TextStartChunk{ID: textID}); err != nil {
+				return err
+			}
+		}
+		return emit(stream.TextDeltaChunk{ID: textID, Delta: delta})
+	}
+	var inline thinkSplitter
+	say := func(segs []segment) error {
+		for _, seg := range segs {
+			put := sayText
+			if seg.reasoning {
+				put = sayReasoning
+			}
+			if err := put(seg.text); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 
 	for s.Next() {
 		chunk := s.Current()
@@ -185,33 +301,21 @@ func (a *Adapter) Step(ctx context.Context, req core.StepRequest, emit func(stre
 
 		for _, choice := range chunk.Choices {
 			if reasoningDelta := extractReasoningDelta(choice.Delta); reasoningDelta != "" {
-				if !reasoningOpen {
-					reasoningOpen = true
-					if err := emit(stream.ReasoningStartChunk{ID: reasoningID}); err != nil {
-						return core.StepResult{Finish: core.FinishError, Usage: usage}, err
-					}
-				}
-				if err := emit(stream.ReasoningDeltaChunk{ID: reasoningID, Delta: reasoningDelta}); err != nil {
+				if err := sayReasoning(reasoningDelta); err != nil {
 					return core.StepResult{Finish: core.FinishError, Usage: usage}, err
 				}
 			}
 
 			if choice.Delta.Content != "" {
-				if err := closeReasoning(); err != nil {
-					return core.StepResult{Finish: core.FinishError, Usage: usage}, err
-				}
-				if !textOpen {
-					textOpen = true
-					if err := emit(stream.TextStartChunk{ID: textID}); err != nil {
-						return core.StepResult{Finish: core.FinishError, Usage: usage}, err
-					}
-				}
-				if err := emit(stream.TextDeltaChunk{ID: textID, Delta: choice.Delta.Content}); err != nil {
+				if err := say(inline.feed(choice.Delta.Content)); err != nil {
 					return core.StepResult{Finish: core.FinishError, Usage: usage}, err
 				}
 			}
 
 			for _, tcDelta := range choice.Delta.ToolCalls {
+				if err := say(inline.flush()); err != nil {
+					return core.StepResult{Finish: core.FinishError, Usage: usage}, err
+				}
 				if err := closeReasoning(); err != nil {
 					return core.StepResult{Finish: core.FinishError, Usage: usage}, err
 				}
@@ -264,12 +368,15 @@ func (a *Adapter) Step(ctx context.Context, req core.StepRequest, emit func(stre
 		if ctx.Err() != nil {
 			return core.StepResult{Finish: core.FinishOther, Usage: usage}, ctx.Err()
 		}
-		return core.StepResult{Finish: core.FinishError, Usage: usage}, fmt.Errorf("%s stream: %w", a.cfg.Kind, err)
+		return core.StepResult{Finish: core.FinishError, Usage: usage}, fmt.Errorf("%s stream: %w", a.cfg.Kind, explain(err))
 	}
 	if ctx.Err() != nil {
 		return core.StepResult{Finish: core.FinishOther, Usage: usage}, ctx.Err()
 	}
 
+	if err := say(inline.flush()); err != nil {
+		return core.StepResult{Finish: core.FinishError, Usage: usage}, err
+	}
 	if err := closeReasoning(); err != nil {
 		return core.StepResult{Finish: core.FinishError, Usage: usage}, err
 	}

@@ -14,6 +14,8 @@ function startOfDay(d: Date): number {
 
 /** The history group a chat last touched at `at` belongs in, like ChatGPT's and Claude's sidebars. */
 export function dateGroup(at: Date, now: Date): DateGroup {
+  // A missing or zero timestamp (an import that never had one) is not a real date in 1970.
+  if (!(at.getTime() > 0)) return { key: "older", label: "Older" };
   const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY);
   if (days <= 0) return { key: "today", label: "Today" };
   if (days === 1) return { key: "yesterday", label: "Yesterday" };
@@ -44,18 +46,18 @@ export function buildRows(pinned: Conversation[], history: Conversation[], now: 
 
   if (pinned.length > 0) push("pinned", "Pinned", pinned, true);
 
-  // History arrives newest first, so each group is one contiguous run.
-  let current: DateGroup | null = null;
-  let bucket: Conversation[] = [];
+  // History arrives newest first, but a chat touched since the last page loaded, or a
+  // clock-skewed one, can land out of order: gather by group so each has one header.
+  const groups = new Map<string, { label: string; convs: Conversation[] }>();
   for (const conv of history) {
     const g = dateGroup(new Date(conv.updatedAt), now);
-    if (current && g.key !== current.key) {
-      push(current.key, current.label, bucket, false);
-      bucket = [];
-    }
-    current = g;
-    bucket.push(conv);
+    const bucket = groups.get(g.key);
+    if (bucket) bucket.convs.push(conv);
+    else groups.set(g.key, { label: g.label, convs: [conv] });
   }
-  if (current) push(current.key, current.label, bucket, false);
+  const older = groups.get("older");
+  groups.delete("older");
+  for (const [key, g] of groups) push(key, g.label, g.convs, false);
+  if (older) push("older", older.label, older.convs, false);
   return rows;
 }

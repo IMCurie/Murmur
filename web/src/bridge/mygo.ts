@@ -12,6 +12,17 @@ export interface AppSettings {
   runCommandEnabled: boolean;
   allowedReadPaths?: string[];
   linkedSkillDirs?: string[];
+  /**
+   * SummarizeThinking has the title model write a short line for each
+   * stretch of a model's thinking, which the app shows in its place.
+   */
+  summarizeThinking: boolean;
+  /**
+   * Accent colors highlights and selected controls: a preset's name
+   * ("amber", "blue", ...), "system" for the desktop's accent, or a
+   * "#rrggbb" of the user's own. Empty is the default, amber.
+   */
+  accent?: string;
 }
 
 export type ApprovalMode = "ask" | "auto";
@@ -188,6 +199,8 @@ export interface MessageDTO {
   status: MessageStatus;
   errorText?: string;
   createdAt: string;
+  /** DurationMs is how long a reply worked. */
+  durationMs?: number;
 }
 
 export type MessageID = string;
@@ -353,6 +366,12 @@ export interface ServerStatus {
   toolCount: number;
   updatedAt: string;
 }
+
+/**
+ * SettingsChangedEvent tells every window that the app settings were saved,
+ * so one window picks up what another changed.
+ */
+export interface SettingsChangedEvent {}
 
 export interface SettingsResponse {
   settings: AppSettings;
@@ -569,6 +588,7 @@ export const events = {
   mcpStatus: event<MCPStatusEvent>("mcp.status"),
   modelsChanged: event<ModelsChangedEvent>("models.changed"),
   skillsChanged: event<SkillsChangedEvent>("skills.changed"),
+  settingsChanged: event<SettingsChangedEvent>("settings.changed"),
   updateAvailable: event<UpdateAvailableEvent>("update.available"),
   uiAction: event<UIActionEvent>("ui.action"),
 } as const;

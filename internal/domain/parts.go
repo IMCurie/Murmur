@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -121,6 +122,20 @@ type ArtifactPart struct {
 
 func (ArtifactPart) isPart() {}
 
+// ThoughtPart is what the app knows about the Index-th reasoning part of its
+// message: how long it took and short lines that say what it was about. It is
+// for display only and never sent back to a model.
+type ThoughtPart struct {
+	ID         string   `json:"-"`
+	Index      int      `json:"index"`
+	DurationMs int64    `json:"durationMs,omitempty"`
+	Lines      []string `json:"lines,omitempty"`
+	// Starts[i] is where the reasoning Lines[i] sums up begins, in code points.
+	Starts []int `json:"starts,omitempty"`
+}
+
+func (ThoughtPart) isPart() {}
+
 type UnknownPart struct {
 	Raw json.RawMessage
 }
@@ -184,6 +199,19 @@ type wireArtifactData struct {
 	Version    int          `json:"version"`
 	Title      string       `json:"title"`
 	Kind       ArtifactKind `json:"kind"`
+}
+
+type wireThoughtData struct {
+	Index      int      `json:"index"`
+	DurationMs int64    `json:"durationMs,omitempty"`
+	Lines      []string `json:"lines,omitempty"`
+	Starts     []int    `json:"starts,omitempty"`
+}
+
+type wireThoughtPart struct {
+	Type string          `json:"type"`
+	ID   string          `json:"id,omitempty"`
+	Data wireThoughtData `json:"data"`
 }
 
 type wireArtifactPart struct {
@@ -252,6 +280,12 @@ func MarshalPart(p Part) ([]byte, error) {
 			w.Type = "tool-" + v.ToolName
 		}
 		return json.Marshal(w)
+	case ThoughtPart:
+		return json.Marshal(wireThoughtPart{
+			Type: "data-thought",
+			ID:   v.ID,
+			Data: wireThoughtData{Index: v.Index, DurationMs: v.DurationMs, Lines: v.Lines, Starts: v.Starts},
+		})
 	case ArtifactPart:
 		return json.Marshal(wireArtifactPart{
 			Type: "data-artifact",
@@ -330,6 +364,12 @@ func UnmarshalPart(data []byte) (Part, error) {
 		}, nil
 	case "step-start":
 		return StepStartPart{}, nil
+	case "data-thought":
+		var w wireThoughtPart
+		if err := json.Unmarshal(data, &w); err != nil {
+			return nil, err
+		}
+		return ThoughtPart{ID: w.ID, Index: w.Data.Index, DurationMs: w.Data.DurationMs, Lines: w.Data.Lines, Starts: w.Data.Starts}, nil
 	case "data-artifact":
 		var w wireArtifactPart
 		if err := json.Unmarshal(data, &w); err != nil {
@@ -455,6 +495,10 @@ func ClonePart(p Part) Part {
 		}
 		return v
 	case ArtifactPart:
+		return v
+	case ThoughtPart:
+		v.Lines = slices.Clone(v.Lines)
+		v.Starts = slices.Clone(v.Starts)
 		return v
 	case UnknownPart:
 		return UnknownPart{Raw: bytes.Clone(v.Raw)}

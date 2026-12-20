@@ -85,8 +85,8 @@ func (s *Store) InsertMessage(ctx context.Context, msg domain.Message) (bool, er
 
 		res, err := tx.ExecContext(
 			ctx,
-			`INSERT OR IGNORE INTO messages (id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT OR IGNORE INTO messages (id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, duration_ms)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			string(msg.ID),
 			string(msg.ConversationID),
 			parentID,
@@ -97,6 +97,7 @@ func (s *Store) InsertMessage(ctx context.Context, msg domain.Message) (bool, er
 			string(msg.Status),
 			msg.ErrorText,
 			createdAt,
+			msg.DurationMs,
 		)
 		if err != nil {
 			return fmt.Errorf("store: insert message: %w", err)
@@ -171,13 +172,14 @@ func (s *Store) UpdateMessage(ctx context.Context, msg domain.Message) error {
 		if _, err := tx.ExecContext(
 			ctx,
 			`UPDATE messages
-			 SET parts = ?, usage = ?, status = ?, error_text = ?, model = ?
+			 SET parts = ?, usage = ?, status = ?, error_text = ?, model = ?, duration_ms = ?
 			 WHERE id = ?`,
 			string(partsJSON),
 			usageJSON,
 			string(msg.Status),
 			msg.ErrorText,
 			modelJSON,
+			msg.DurationMs,
 			string(msg.ID),
 		); err != nil {
 			return fmt.Errorf("store: update message: %w", err)
@@ -215,7 +217,7 @@ func (s *Store) GetMessage(ctx context.Context, id domain.MessageID) (domain.Mes
 	}
 	row := s.db.QueryRowContext(
 		ctx,
-		`SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at
+		`SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, duration_ms
 		 FROM messages
 		 WHERE id = ?`,
 		string(id),
@@ -240,17 +242,17 @@ func (s *Store) GetBranch(ctx context.Context, convID domain.ConversationID, lea
 
 	rows, err := s.db.QueryContext(
 		ctx,
-		`WITH RECURSIVE branch(id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, depth) AS (
-			SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, 0
+		`WITH RECURSIVE branch(id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, duration_ms, depth) AS (
+			SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, duration_ms, 0
 			FROM messages
 			WHERE id = ? AND conversation_id = ?
 			UNION ALL
-			SELECT m.id, m.conversation_id, m.parent_id, m.role, m.parts, m.model, m.usage, m.status, m.error_text, m.created_at, b.depth + 1
+			SELECT m.id, m.conversation_id, m.parent_id, m.role, m.parts, m.model, m.usage, m.status, m.error_text, m.created_at, m.duration_ms, b.depth + 1
 			FROM messages m
 			JOIN branch b ON m.id = b.parent_id
 			WHERE m.conversation_id = ? AND b.depth < 10000
 		)
-		SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at
+		SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, duration_ms
 		FROM branch
 		ORDER BY depth DESC`,
 		string(leafID),
@@ -296,7 +298,7 @@ func (s *Store) ListChildren(ctx context.Context, convID domain.ConversationID, 
 	if parentID == nil {
 		rows, err = s.db.QueryContext(
 			ctx,
-			`SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at
+			`SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, duration_ms
 			 FROM messages
 			 WHERE conversation_id = ? AND parent_id IS NULL
 			 ORDER BY created_at ASC, id ASC`,
@@ -305,7 +307,7 @@ func (s *Store) ListChildren(ctx context.Context, convID domain.ConversationID, 
 	} else {
 		rows, err = s.db.QueryContext(
 			ctx,
-			`SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at
+			`SELECT id, conversation_id, parent_id, role, parts, model, usage, status, error_text, created_at, duration_ms
 			 FROM messages
 			 WHERE conversation_id = ? AND parent_id = ?
 			 ORDER BY created_at ASC, id ASC`,
@@ -348,8 +350,9 @@ func scanMessage(r rowScanner) (domain.Message, error) {
 		status    string
 		errorText string
 		createdAt int64
+		duration  int64
 	)
-	if err := r.Scan(&id, &convID, &parentID, &role, &partsRaw, &modelRaw, &usageRaw, &status, &errorText, &createdAt); err != nil {
+	if err := r.Scan(&id, &convID, &parentID, &role, &partsRaw, &modelRaw, &usageRaw, &status, &errorText, &createdAt, &duration); err != nil {
 		return domain.Message{}, err
 	}
 
@@ -366,6 +369,7 @@ func scanMessage(r rowScanner) (domain.Message, error) {
 		Status:         domain.MessageStatus(status),
 		ErrorText:      errorText,
 		CreatedAt:      fromUnixNano(createdAt),
+		DurationMs:     duration,
 	}
 	if parentID.Valid && parentID.String != "" {
 		pid := domain.MessageID(parentID.String)

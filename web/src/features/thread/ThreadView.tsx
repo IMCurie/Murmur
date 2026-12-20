@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
-import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
-import { Check, ChevronLeft, ChevronRight, Copy, Ghost, Pencil, RotateCcw, Wrench } from "lucide-react";
+import type { UIMessage } from "ai";
+import { Check, ChevronLeft, ChevronRight, Copy, Ghost, History, Pencil, RotateCcw, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
@@ -10,17 +10,21 @@ import { generateUUIDv7 } from "../../bridge/uuid";
 import { renderAssistantParts } from "../../parts/ActivityGroup";
 import { renderMessagePart } from "../../parts/registry";
 import { extractSources, type ApprovalDecision, type ArtifactPartData } from "../../parts/types";
+import { useOutputsStore } from "../../stores/outputsStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { disabledServersFor } from "../../stores/chatToolsStore";
 import { useSidebarStore } from "../../stores/sidebarStore";
 import { useUIStore, type SettingsTab } from "../../stores/uiStore";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
+import { IconSwap } from "../../ui/IconSwap";
 import { greeting, relativeTime } from "../../ui/format";
 import { Composer, type ComposerSubmitPayload } from "../composer/Composer";
 import { ToolsButton } from "../composer/ToolsButton";
 import { buildFixPrompt, failureKey, isFixPrompt, MAX_AUTO_FIX_ATTEMPTS, type PreviewFailure } from "../artifact/autofix";
 import { findArtifactDraft } from "../artifact/draft";
+import { chatOutputs, NO_OUTPUTS } from "../outputs/chatOutputs";
+import { continueAfterApproval } from "./continueAfterApproval";
 
 const SUGGESTIONS = [
   { label: "Explain code", text: "Explain what this code does and point out anything risky:\n\n" },
@@ -28,6 +32,11 @@ const SUGGESTIONS = [
   { label: "Draft an email", text: "Draft a short, friendly email to " },
   { label: "Brainstorm", text: "Give me ten different ideas for " },
 ];
+
+const RECENT_CARD =
+  "focus-ring flex min-w-0 cursor-default flex-col gap-1 rounded-[12px] bg-raised px-3.5 py-3 text-left shadow-raised transition-[background-color,scale] duration-150 ease-[var(--ease-out)] hover:bg-elevated active:scale-[0.98] dark:bg-white/[0.04] dark:hover:bg-white/[0.07]";
+/** Always two lines tall, so a one-line title's card is as tall as a two-line one's, and the row's height is known before the chats arrive. */
+const RECENT_TITLE = "line-clamp-2 min-h-[36px] text-[13px] font-medium leading-[18px] text-fg wrap-anywhere";
 
 /** The empty-chat screen: a greeting, the composer, starters, and recent chats. */
 function Welcome({ composer, onSuggest, temporary }: { composer: ReactNode; onSuggest: (text: string) => void; temporary: boolean }) {
@@ -45,11 +54,6 @@ function Welcome({ composer, onSuggest, temporary }: { composer: ReactNode; onSu
           greeting()
         )}
       </h1>
-      {temporary && (
-        <p className="-mt-3 mb-5 text-center text-[13px] text-fg-3">
-          It won't appear in your history or search, and is deleted when you leave it.
-        </p>
-      )}
       <div className="w-full">{composer}</div>
       <div className="mt-3 flex flex-wrap justify-center gap-1.5">
         {SUGGESTIONS.map((sug) => (
@@ -57,29 +61,37 @@ function Welcome({ composer, onSuggest, temporary }: { composer: ReactNode; onSu
             key={sug.label}
             type="button"
             onClick={() => onSuggest(sug.text)}
-            className="focus-ring cursor-default rounded-full px-3 py-1.5 text-[12.5px] text-fg-2 shadow-[0_0_0_0.5px_var(--border-strong)] transition-colors hover:bg-hover hover:text-fg"
+            className="focus-ring cursor-default rounded-full px-3 py-1.5 text-[12.5px] text-fg-2 shadow-[0_0_0_0.5px_var(--border-strong)] transition-[background-color,color,scale] duration-150 ease-[var(--ease-out)] hover:bg-hover hover:text-fg active:scale-[0.97]"
           >
             {sug.label}
           </button>
         ))}
       </div>
-      {!temporary && recent.length > 0 && (
-        <div className="mt-10 w-full" data-testid="welcome-recent">
-          <div className="mb-2 px-1 text-[12px] font-semibold text-fg-3">Recent chats</div>
+      {/* The row holds its place before the chats arrive, and when there are none:
+          the greeting and composer are centred with it, and would jump if it popped in. */}
+      {!temporary && (
+        <div className="mt-10 w-full" data-testid="welcome-recent" aria-hidden={recent.length === 0 || undefined}>
+          <div className={cn("mb-2 px-1 text-[12px] font-semibold text-fg-3", recent.length === 0 && "invisible")}>Recent chats</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {recent.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => selectConversation(c.id)}
-                className="focus-ring flex min-w-0 cursor-default flex-col gap-1 rounded-[12px] bg-raised px-3.5 py-3 text-left shadow-raised transition-colors hover:bg-elevated dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
-              >
-                <span dir="auto" className="line-clamp-2 text-[13px] font-medium leading-snug text-fg wrap-anywhere">
-                  {c.title || "Untitled"}
-                </span>
-                <span className="text-[11.5px] text-fg-3">{relativeTime(c.updatedAt)}</span>
-              </button>
-            ))}
+            {recent.length === 0 ? (
+              <div className={cn(RECENT_CARD, "invisible")}>
+                <span className={RECENT_TITLE}>&nbsp;</span>
+              </div>
+            ) : (
+              recent.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={relativeTime(c.updatedAt)}
+                  onClick={() => selectConversation(c.id)}
+                  className={RECENT_CARD}
+                >
+                  <span dir="auto" className={RECENT_TITLE}>
+                    {c.title || "Untitled"}
+                  </span>
+                </button>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -192,7 +204,7 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
     // deltas; rendering the whole thread on each one stalls the window.
     throttle: 50,
     generateId: generateUUIDv7,
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    sendAutomaticallyWhen: continueAfterApproval,
     onFinish: () => {
       void loadConversations();
       void hydrateConversation(conversationId, false, true);
@@ -245,6 +257,25 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
       }
     },
     [resumeStream, setMessages, setSelectedModel],
+  );
+
+  // What this chat has made, read and been given, for the header's button and the panel.
+  // Published only when it changes, not on every streamed token.
+  const setOutputs = useOutputsStore((s) => s.setOutputs);
+  const outputs = useMemo(() => chatOutputs(messages), [messages]);
+  const outputsKeyRef = useRef("");
+  useEffect(() => {
+    const key = JSON.stringify(outputs);
+    if (key === outputsKeyRef.current) return;
+    outputsKeyRef.current = key;
+    setOutputs(outputs);
+  }, [outputs, setOutputs]);
+  useEffect(
+    () => () => {
+      outputsKeyRef.current = "";
+      setOutputs(NO_OUTPUTS);
+    },
+    [setOutputs],
   );
 
   useEffect(() => {
@@ -530,27 +561,16 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
                   >
                     {isUser ? (
                       isEditing ? (
-                        <div className="w-full max-w-[85%] rounded-[18px] bg-raised p-3 shadow-composer">
-                          <textarea
-                            autoFocus
-                            value={editingText}
-                            onChange={(e) => setEditingText(e.target.value)}
-                            rows={3}
-                            className="w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed text-fg outline-none"
-                          />
-                          <div className="mt-2 flex justify-end gap-1.5">
-                            <Button variant="ghost" size="sm" onClick={() => setEditingMessageId(null)}>
-                              Cancel
-                            </Button>
-                            <Button variant="primary" size="sm" onClick={() => void handleSaveEdit(msg, idx)}>
-                              Save & Send
-                            </Button>
-                          </div>
-                        </div>
+                        <EditBox
+                          value={editingText}
+                          onChange={setEditingText}
+                          onCancel={() => setEditingMessageId(null)}
+                          onSend={() => void handleSaveEdit(msg, idx)}
+                        />
                       ) : fixPromptText(msg) ? (
                         <FixRequest text={fixPromptText(msg)!} />
                       ) : (
-                        <div className="max-w-[80%] rounded-[18px] bg-[var(--surface-user-bubble)] px-4 py-2.5 text-[15px] leading-[1.6] tracking-[-0.006em] text-fg">
+                        <div className="max-w-[80%] rounded-[24px] bg-[var(--surface-user-bubble)] px-5 py-3 text-[15px] leading-[1.6] tracking-[-0.006em] text-[var(--text-user-bubble)]">
                           <div className="space-y-2 whitespace-pre-wrap break-words">
                             {(msg.parts ?? []).map((part, pIdx) =>
                               renderMessagePart(part, `${msg.id}-${pIdx}`, {
@@ -578,6 +598,7 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
                             onOpenMCPApp: (app) => openMCPApp(app),
                           },
                           busy,
+                          dto && dto.status !== "awaiting-approval" && dto.status !== "streaming" ? dto.durationMs : undefined,
                         )}
 
                         {dto?.status === "aborted" && (
@@ -593,8 +614,8 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
                     {!isEditing && !busy && dto?.status !== "awaiting-approval" && (
                       <div
                         className={cn(
-                          "flex h-7 items-center gap-0.5 text-fg-3 transition-opacity duration-150",
-                          isUser ? "absolute right-0 top-full -mr-1.5 mt-1" : "-ml-1.5 mt-1.5",
+                          "flex h-8 items-center gap-1 text-fg-3 transition-opacity duration-150",
+                          isUser ? "absolute right-0 top-full -mr-2 mt-1.5" : "-ml-2 mt-1.5",
                           isLast || (branch && branch.total > 1) ? "opacity-100" : "opacity-0 group-hover:opacity-100",
                         )}
                       >
@@ -630,21 +651,32 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
                         )}
 
                         {isUser && (
-                          <ActionButton
-                            label="Edit message"
-                            onClick={() => {
-                              setEditingMessageId(msg.id);
-                              setEditingText(messageTextContent(msg));
-                            }}
-                          >
-                            <Pencil />
-                          </ActionButton>
+                          <>
+                            <ActionButton label="Copy" onClick={() => void handleCopy(msg)}>
+                              <IconSwap on={copiedId === msg.id} off={<Copy />} onIcon={<Check className="text-success" />} />
+                            </ActionButton>
+                            {messages[idx + 1]?.role === "assistant" && (
+                              <ActionButton label="Retry" disabled={isStreaming} onClick={() => void handleRegenerate(messages[idx + 1]!.id)}>
+                                <History />
+                              </ActionButton>
+                            )}
+                            <ActionButton
+                              label="Edit"
+                              disabled={isStreaming}
+                              onClick={() => {
+                                setEditingMessageId(msg.id);
+                                setEditingText(messageTextContent(msg));
+                              }}
+                            >
+                              <Pencil />
+                            </ActionButton>
+                          </>
                         )}
 
                         {!isUser && (
                           <>
                             <ActionButton label="Copy reply" onClick={() => void handleCopy(msg)}>
-                              {copiedId === msg.id ? <Check className="text-success" /> : <Copy />}
+                              <IconSwap on={copiedId === msg.id} off={<Copy />} onIcon={<Check className="text-success" />} />
                             </ActionButton>
                             <ActionButton label="Regenerate reply" onClick={() => void handleRegenerate(msg.id)}>
                               <RotateCcw />
@@ -664,12 +696,6 @@ export function ThreadView({ conversationId, isDraft, onOpenSettings }: ThreadVi
           </div>
           <div className="mx-auto w-full max-w-[760px] px-8 pb-5">
             {composer}
-            {temporary && (
-              <p data-testid="temporary-banner" className="mt-2 flex items-center justify-center gap-1.5 text-[11.5px] text-fg-3">
-                <Ghost className="h-3 w-3" />
-                Temporary chat · not saved to history
-              </p>
-            )}
           </div>
         </>
       )}
@@ -690,9 +716,85 @@ function ActionButton({
   children: React.ReactNode;
 }) {
   return (
-    <Button variant="ghost" size="icon" title={label} aria-label={label} disabled={disabled} onClick={onClick} className="text-fg-3">
+    <Button
+      variant="ghost"
+      size="icon"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="h-8 w-8 rounded-full text-fg-3 [&_svg]:h-4 [&_svg]:w-4"
+    >
       {children}
     </Button>
+  );
+}
+
+/**
+ * A sent message opened for editing: a plain field the width of the thread,
+ * Return sends it again and Escape puts it back.
+ */
+function EditBox({
+  value,
+  onChange,
+  onCancel,
+  onSend,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  onCancel: () => void;
+  onSend: () => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
+  }, [value]);
+  useEffect(() => {
+    const el = ref.current;
+    el?.focus();
+    el?.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  const canSend = value.trim().length > 0;
+  return (
+    <div data-testid="edit-message" className="w-full rounded-[28px] bg-[var(--surface-user-bubble)] px-3 pt-4 pb-3">
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onCancel();
+          } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (canSend) onSend();
+          }
+        }}
+        rows={1}
+        aria-label="Edit message"
+        className="block w-full resize-none bg-transparent px-2.5 text-[15px] leading-[1.6] tracking-[-0.006em] text-[var(--text-user-bubble)] caret-accent outline-none"
+      />
+      <div className="mt-5 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="focus-ring h-9 cursor-default rounded-full bg-raised px-4 text-[14px] font-medium text-fg shadow-[inset_0_0_0_1px_var(--border-strong)] transition-[background-color,scale] duration-150 ease-[var(--ease-out)] hover:bg-elevated active:scale-[0.97]"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onSend}
+          disabled={!canSend}
+          className="focus-ring h-9 cursor-default rounded-full bg-accent px-4 text-[14px] font-medium text-accent-fg transition-[opacity,scale] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-40"
+        >
+          Send
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -722,7 +824,7 @@ function FixRequest({ text }: { text: string }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex cursor-default items-center gap-2 rounded-full bg-[var(--surface-user-bubble)] py-1.5 pr-3 pl-2.5 text-[13px] text-fg-2 transition-colors hover:text-fg"
+        className="flex cursor-default items-center gap-2 rounded-full bg-sunken py-1.5 pr-3 pl-2.5 text-[13px] text-fg-2 transition-colors hover:text-fg"
       >
         <Wrench className="h-3.5 w-3.5" />
         <span className="whitespace-nowrap">

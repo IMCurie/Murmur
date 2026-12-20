@@ -65,6 +65,7 @@ type RuntimeOptions struct {
 	EmitMCPStatus    func(MCPStatusEvent)
 	EmitModels       func(ModelsChangedEvent)
 	EmitSkills       func(SkillsChangedEvent)
+	EmitSettings     func(SettingsChangedEvent)
 	EmitUpdate       func(UpdateAvailableEvent)
 	EmitUIAction     func(UIActionEvent)
 }
@@ -107,6 +108,7 @@ type Runtime struct {
 	emitMCPStatus    func(MCPStatusEvent)
 	emitModels       func(ModelsChangedEvent)
 	emitSkills       func(SkillsChangedEvent)
+	emitSettings     func(SettingsChangedEvent)
 	emitUpdate       func(UpdateAvailableEvent)
 	emitUIAction     func(UIActionEvent)
 
@@ -265,6 +267,7 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 		emitMCPStatus:    opts.EmitMCPStatus,
 		emitModels:       opts.EmitModels,
 		emitSkills:       opts.EmitSkills,
+		emitSettings:     opts.EmitSettings,
 		emitUpdate:       opts.EmitUpdate,
 		emitUIAction:     opts.EmitUIAction,
 	}
@@ -316,6 +319,9 @@ func OpenRuntime(ctx context.Context, opts RuntimeOptions) (*Runtime, error) {
 			rt.broadcastConversationChanged(ConversationChangedEvent{
 				ConversationID: string(convID),
 			})
+		},
+		OnModelsChanged: func(pid domain.ProviderID) {
+			rt.broadcastModelsChanged(string(pid))
 		},
 	})
 	if err != nil {
@@ -445,6 +451,9 @@ func (r *Runtime) applyDefaultPlatformFuncs() {
 	}
 	if r.emitSkills == nil {
 		r.emitSkills = func(ev SkillsChangedEvent) { _ = EventSkillsChanged.Broadcast(ev) }
+	}
+	if r.emitSettings == nil {
+		r.emitSettings = func(ev SettingsChangedEvent) { _ = EventSettingsChanged.Broadcast(ev) }
 	}
 	if r.emitUpdate == nil {
 		r.emitUpdate = func(ev UpdateAvailableEvent) { _ = EventUpdateAvailable.Broadcast(ev) }
@@ -662,6 +671,15 @@ func (r *Runtime) broadcastSkillsChanged() {
 	r.hookMu.RUnlock()
 	if fn != nil {
 		fn(SkillsChangedEvent{})
+	}
+}
+
+func (r *Runtime) broadcastSettingsChanged() {
+	r.hookMu.RLock()
+	fn := r.emitSettings
+	r.hookMu.RUnlock()
+	if fn != nil {
+		fn(SettingsChangedEvent{})
 	}
 }
 

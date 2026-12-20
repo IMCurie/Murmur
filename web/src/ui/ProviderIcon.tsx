@@ -27,6 +27,24 @@ import stepfun from "@lobehub/icons-static-svg/icons/stepfun-color.svg";
 import xai from "@lobehub/icons-static-svg/icons/xai.svg";
 import yi from "@lobehub/icons-static-svg/icons/yi-color.svg";
 import zhipu from "@lobehub/icons-static-svg/icons/zhipu-color.svg";
+import claudeMono from "@lobehub/icons-static-svg/icons/claude.svg";
+import geminiMono from "@lobehub/icons-static-svg/icons/gemini.svg";
+import deepseekMono from "@lobehub/icons-static-svg/icons/deepseek.svg";
+import qwenMono from "@lobehub/icons-static-svg/icons/qwen.svg";
+import metaMono from "@lobehub/icons-static-svg/icons/meta.svg";
+import mistralMono from "@lobehub/icons-static-svg/icons/mistral.svg";
+import zhipuMono from "@lobehub/icons-static-svg/icons/zhipu.svg";
+import cohereMono from "@lobehub/icons-static-svg/icons/cohere.svg";
+import perplexityMono from "@lobehub/icons-static-svg/icons/perplexity.svg";
+import microsoftMono from "@lobehub/icons-static-svg/icons/microsoft.svg";
+import nvidiaMono from "@lobehub/icons-static-svg/icons/nvidia.svg";
+import minimaxMono from "@lobehub/icons-static-svg/icons/minimax.svg";
+import novaMono from "@lobehub/icons-static-svg/icons/nova.svg";
+import doubaoMono from "@lobehub/icons-static-svg/icons/doubao.svg";
+import baichuanMono from "@lobehub/icons-static-svg/icons/baichuan.svg";
+import yiMono from "@lobehub/icons-static-svg/icons/yi.svg";
+import stepfunMono from "@lobehub/icons-static-svg/icons/stepfun.svg";
+import hunyuanMono from "@lobehub/icons-static-svg/icons/hunyuan.svg";
 import { Box } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "./cn";
@@ -70,6 +88,28 @@ const VENDOR_LOGO: Partial<Record<Vendor, Logo>> = {
   inflection: { src: inflection, mono: true },
 };
 
+/** Single-color marks for the vendors drawn above in brand color: for lists where only the accent should carry color. */
+const VENDOR_MONO: Partial<Record<Vendor, string>> = {
+  anthropic: claudeMono,
+  google: geminiMono,
+  deepseek: deepseekMono,
+  qwen: qwenMono,
+  meta: metaMono,
+  mistral: mistralMono,
+  zhipu: zhipuMono,
+  cohere: cohereMono,
+  perplexity: perplexityMono,
+  microsoft: microsoftMono,
+  nvidia: nvidiaMono,
+  minimax: minimaxMono,
+  amazon: novaMono,
+  bytedance: doubaoMono,
+  baichuan: baichuanMono,
+  yi: yiMono,
+  stepfun: stepfunMono,
+  tencent: hunyuanMono,
+};
+
 const PROVIDER_LOGO: Partial<Record<Vendor, Logo>> = {
   ...VENDOR_LOGO,
   anthropic: { src: anthropic, mono: true },
@@ -100,10 +140,26 @@ export function ProviderIcon({ kind, className }: { kind: string; className?: st
   return <Logo logo={PROVIDER_LOGO[vendor]} label={VENDOR_LABEL[vendor]} className={className} />;
 }
 
-/** The logo of the vendor that made a model, falling back to its provider's. */
-export function ModelIcon({ modelId, providerKind, className }: { modelId: string; providerKind?: string; className?: string }) {
+/**
+ * The logo of the vendor that made a model, falling back to its provider's. `mono` draws it
+ * in the current text color, for long lists where brand colors would compete with the accent.
+ */
+export function ModelIcon({
+  modelId,
+  providerKind,
+  className,
+  mono = false,
+}: {
+  modelId: string;
+  providerKind?: string;
+  className?: string;
+  mono?: boolean;
+}) {
   const vendor = modelVendor(modelId, providerKind);
-  return <Logo logo={VENDOR_LOGO[vendor]} label={VENDOR_LABEL[vendor]} className={className} />;
+  const logo = VENDOR_LOGO[vendor];
+  const monoSrc = VENDOR_MONO[vendor];
+  const drawn = mono && logo && !logo.mono && monoSrc ? { src: monoSrc, mono: true } : logo;
+  return <Logo logo={drawn} label={VENDOR_LABEL[vendor]} className={className} />;
 }
 
 /** The logo of a vendor, as used for model sub-group headers. */

@@ -4,12 +4,12 @@ import { cn } from "./cn";
 import { Tip } from "./Tooltip";
 
 const buttonVariants = cva(
-  "macos-no-drag focus-ring inline-flex shrink-0 cursor-default select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] font-medium transition-[background-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0",
+  "macos-no-drag focus-ring inline-flex shrink-0 cursor-default select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] font-medium transition-[background-color,color,box-shadow,scale] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         primary:
-          "bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] hover:brightness-[1.06] active:brightness-95",
+          "bg-accent text-accent-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] hover:brightness-[1.06] active:brightness-95",
         secondary:
           "bg-raised text-fg shadow-[0_0_0_0.5px_var(--border-strong),0_1px_2px_rgba(0,0,0,0.05)] hover:bg-elevated dark:bg-white/8",
         ghost: "text-fg-2 hover:bg-hover hover:text-fg active:bg-pressed",

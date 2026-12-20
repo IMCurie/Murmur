@@ -1,8 +1,10 @@
-import { Ghost, MoreHorizontal, ScrollText } from "lucide-react";
+import { Ghost, Layers, MoreHorizontal, ScrollText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
+import { useOutputsStore } from "../../stores/outputsStore";
 import { findConversation, useSidebarStore } from "../../stores/sidebarStore";
+import { useUIStore } from "../../stores/uiStore";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
 import { Menu, MenuPopup } from "../../ui/Menu";
@@ -24,6 +26,7 @@ export function ChatHeaderActions() {
 
   return (
     <div className="flex shrink-0 items-center gap-0.5">
+      <OutputsButton />
       <InstructionsButton />
       {(isDraft || temporary) && (
         <Tip label={temporary ? (isDraft ? "Temporary chat is on (⌘⇧N)" : "This chat won't be saved") : "Temporary chat (⌘⇧N)"}>
@@ -34,7 +37,7 @@ export function ChatHeaderActions() {
             aria-pressed={temporary}
             disabled={!isDraft}
             onClick={() => setTemporary(!temporary)}
-            className={cn(iconButton, temporary && "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent", !isDraft && "cursor-default")}
+            className={cn(iconButton, temporary && "bg-accent-soft text-accent-text hover:bg-accent-soft hover:text-accent-text", !isDraft && "cursor-default")}
           >
             <Ghost />
           </button>
@@ -51,6 +54,30 @@ export function ChatHeaderActions() {
         </Menu.Root>
       )}
     </div>
+  );
+}
+
+/** Opens what this chat has made, read and been given; the number is what it has made. */
+function OutputsButton() {
+  const outputs = useOutputsStore((s) => s.outputs);
+  const showing = useUIStore((s) => s.artifactOpen && s.panelView === "outputs");
+  const toggleOutputs = useUIStore((s) => s.toggleOutputs);
+  const made = outputs.artifacts.length;
+  if (!made && !outputs.sites.length && !outputs.attachments.length) return null;
+  return (
+    <Tip label="This chat">
+      <button
+        type="button"
+        data-testid="outputs-btn"
+        aria-label={made ? `This chat: ${made} made` : "This chat"}
+        aria-pressed={showing}
+        onClick={toggleOutputs}
+        className={cn(iconButton, made > 0 && "w-auto gap-1 px-1.5", showing && "bg-pressed text-fg")}
+      >
+        <Layers />
+        {made > 0 && <span className="tabular text-[12px] font-medium">{made}</span>}
+      </button>
+    </Tip>
   );
 }
 
@@ -97,8 +124,7 @@ function InstructionsButton() {
         </Popover.Trigger>
       </Tip>
       <PopoverPopup align="end" className="w-[360px] p-3">
-        <div className="mb-1 text-[13px] font-semibold text-fg">Instructions</div>
-        <p className="mb-2 text-[12px] text-fg-3">How the model should behave in this chat: tone, role, format, things to avoid.</p>
+        <div className="mb-2 text-[13px] font-semibold text-fg">Instructions</div>
         <textarea
           autoFocus
           data-testid="instructions-input"
@@ -111,13 +137,12 @@ function InstructionsButton() {
           placeholder="You are a concise senior engineer. Answer with code first, then a short explanation."
           className="field w-full resize-none rounded-[8px] px-2.5 py-2 text-[12.5px] leading-relaxed text-fg placeholder:text-fg-3"
         />
-        <div className="mt-2 flex items-center justify-between">
-          <span className="text-[11px] text-fg-3">⌘↩ to save</span>
+        <div className="mt-2 flex items-center justify-end">
           <div className="flex gap-1.5">
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button data-testid="instructions-save" variant="primary" size="sm" disabled={busy || text.trim() === saved.trim()} onClick={() => void save()}>
+            <Button data-testid="instructions-save" title="Save (⌘↩)" variant="primary" size="sm" disabled={busy || text.trim() === saved.trim()} onClick={() => void save()}>
               Save
             </Button>
           </div>

@@ -54,6 +54,7 @@ type eventCapture struct {
 	mcpStatuses   []MCPStatusEvent
 	modelsChanged []ModelsChangedEvent
 	skillsChanged int
+	settingsSaved int
 	uiActions     []UIActionEvent
 }
 
@@ -85,6 +86,18 @@ func (c *eventCapture) recordSkills(_ SkillsChangedEvent) {
 	c.mu.Lock()
 	c.skillsChanged++
 	c.mu.Unlock()
+}
+
+func (c *eventCapture) recordSettings(_ SettingsChangedEvent) {
+	c.mu.Lock()
+	c.settingsSaved++
+	c.mu.Unlock()
+}
+
+func (c *eventCapture) snapshotSettingsCount() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.settingsSaved
 }
 
 func (c *eventCapture) recordUIAction(ev UIActionEvent) {
@@ -145,6 +158,7 @@ func newTestRuntime(t *testing.T, customize func(*RuntimeOptions)) (*Runtime, *e
 		EmitMCPStatus:    capture.recordMCPStatus,
 		EmitModels:       capture.recordModels,
 		EmitSkills:       capture.recordSkills,
+		EmitSettings:     capture.recordSettings,
 		EmitUIAction:     capture.recordUIAction,
 	}
 	if customize != nil {

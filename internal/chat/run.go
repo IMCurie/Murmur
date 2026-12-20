@@ -40,6 +40,7 @@ type Run struct {
 	policies      map[string]domain.ApprovalMode
 	assembler     *stream.Assembler
 	usage         domain.Usage
+	knownToReason bool
 
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -55,7 +56,16 @@ type Run struct {
 	closed bool
 	notify chan struct{}
 
+	// emitMu orders everything that reads or changes the assembled message:
+	// the run itself, and thought summaries that arrive from other goroutines.
+	emitMu    sync.Mutex
+	sealed    bool
 	lastFlush time.Time
+	// The reply works from startedAt until endedAt, on top of the time its earlier runs worked.
+	startedAt time.Time
+	endedAt   time.Time
+
+	thoughts *thoughtWatcher
 }
 
 func (r *Run) ConversationID() domain.ConversationID {
@@ -152,6 +162,22 @@ func (r *Run) setErr(err error) {
 }
 
 func (r *Run) emit(c stream.Chunk) error {
+	r.emitMu.Lock()
+	defer r.emitMu.Unlock()
+	return r.emitLocked(c)
+}
+
+// parts is the message as assembled so far.
+func (r *Run) parts() []domain.Part {
+	r.emitMu.Lock()
+	defer r.emitMu.Unlock()
+	return r.assembler.Parts()
+}
+
+func (r *Run) emitLocked(c stream.Chunk) error {
+	if r.sealed {
+		return nil
+	}
 	if err := r.assembler.Apply(c); err != nil {
 		return err
 	}
@@ -162,9 +188,14 @@ func (r *Run) emit(c stream.Chunk) error {
 	r.subMu.Unlock()
 
 	if isToolStateChangeChunk(c) {
-		r.flush(domain.StatusStreaming, "")
+		r.flushLocked(domain.StatusStreaming, "")
 	} else if isStreamingContentChunk(c) && time.Since(r.lastFlush) >= r.flushInterval {
-		r.flush(domain.StatusStreaming, "")
+		r.flushLocked(domain.StatusStreaming, "")
+	}
+	if r.thoughts != nil {
+		for _, extra := range r.thoughts.observe(c) {
+			_ = r.emitLocked(extra)
+		}
 	}
 	return nil
 }
@@ -179,10 +210,23 @@ func (r *Run) closeSubscribers() {
 }
 
 func (r *Run) flush(status domain.MessageStatus, errorText string) {
+	r.emitMu.Lock()
+	defer r.emitMu.Unlock()
+	r.flushLocked(status, errorText)
+}
+
+func (r *Run) flushLocked(status domain.MessageStatus, errorText string) {
 	msg := r.assistantMsg
 	msg.Parts = r.assembler.Parts()
 	msg.Status = status
 	msg.ErrorText = errorText
+	if !r.startedAt.IsZero() {
+		end := r.endedAt
+		if end.IsZero() {
+			end = time.Now()
+		}
+		msg.DurationMs += end.Sub(r.startedAt).Milliseconds()
+	}
 	if r.usage.InputTokens > 0 || r.usage.OutputTokens > 0 {
 		u := r.usage
 		msg.Usage = &u
@@ -204,11 +248,27 @@ func (r *Run) finalize(status domain.MessageStatus, runState domain.RunState, er
 	if err != nil {
 		r.setErr(err)
 	}
-	r.flush(status, errorText)
+	// The reply stops working now; waiting for summaries is not its time.
+	r.emitMu.Lock()
+	r.endedAt = time.Now()
+	r.emitMu.Unlock()
+	// Let summaries of the last thoughts land, then take no more chunks.
+	if r.thoughts != nil {
+		r.thoughts.wait(thoughtSettleTimeout)
+	}
+	r.emitMu.Lock()
+	r.sealed = true
+	r.flushLocked(status, errorText)
+	parts := r.assembler.Parts()
+	r.emitMu.Unlock()
+
+	if !r.knownToReason {
+		r.manager.learnReasoning(r.model, parts)
+	}
 
 	if status == domain.StatusComplete {
 		userText := extractFirstUserText(r.prefixBranch)
-		assistantText := joinTextParts(r.assembler.Parts())
+		assistantText := joinTextParts(parts)
 		r.manager.maybeGenerateTitle(r.convID, r.model, userText, assistantText)
 	}
 
@@ -251,7 +311,7 @@ func (r *Run) execute() {
 		}
 	}
 
-	startStep := countSteps(r.assembler.Parts())
+	startStep := countSteps(r.parts())
 	if startStep >= r.maxSteps {
 		r.emitMaxStepsNote()
 		_ = r.emit(stream.FinishChunk{FinishReason: string(provider.FinishStop)})
@@ -292,7 +352,7 @@ func (r *Run) execute() {
 		_ = r.emit(stream.FinishStepChunk{})
 		r.flush(domain.StatusStreaming, "")
 
-		pending := pendingToolCalls(r.assembler.Parts())
+		pending := pendingToolCalls(r.parts())
 		if len(pending) == 0 {
 			_ = r.emit(stream.FinishChunk{FinishReason: finishReasonOrStop(stepRes.Finish)})
 			r.finalize(domain.StatusComplete, domain.RunComplete, "", nil)
@@ -319,6 +379,17 @@ func (r *Run) execute() {
 					ApprovalID: uuid.NewString(),
 					ToolCallID: call.ToolCallID,
 				})
+			}
+			// The calls that need no leave run now. The client continues once
+			// every call of the step has an answer or a decision, so one left
+			// waiting beside an approval would hold the reply forever.
+			if free := withoutCalls(pending, needApproval); len(free) > 0 {
+				r.setState(domain.RunRunningTools)
+				r.executeTools(free)
+				if r.ctx.Err() != nil {
+					r.abort()
+					return
+				}
 			}
 			_ = r.emit(stream.FinishChunk{FinishReason: string(provider.FinishToolCalls)})
 			r.finalize(domain.StatusAwaitingApproval, domain.RunAwaitingApproval, "", nil)
@@ -397,7 +468,7 @@ func (r *Run) applyApprovalContinuation() bool {
 		replyByID[rep.ApprovalID] = rep
 	}
 
-	parts := r.assembler.Parts()
+	parts := r.parts()
 	for _, p := range parts {
 		tp, ok := p.(domain.ToolPart)
 		if !ok || tp.State != domain.ToolApprovalRequested || tp.Approval == nil {
@@ -425,7 +496,7 @@ func (r *Run) applyApprovalContinuation() bool {
 	}
 	r.flush(domain.StatusStreaming, "")
 
-	toExecute := readyToolCallsAfterApproval(r.assembler.Parts())
+	toExecute := readyToolCallsAfterApproval(r.parts())
 	if len(toExecute) > 0 {
 		r.setState(domain.RunRunningTools)
 		r.executeTools(toExecute)
@@ -439,7 +510,7 @@ func (r *Run) applyApprovalContinuation() bool {
 }
 
 func (r *Run) buildStepRequest() provider.StepRequest {
-	parts := r.assembler.Parts()
+	parts := r.parts()
 	history := make([]domain.Message, 0, len(r.prefixBranch)+1)
 	history = append(history, r.prefixBranch...)
 	if len(parts) > 0 {
@@ -582,6 +653,17 @@ func pendingToolCalls(parts []domain.Part) []domain.ToolPart {
 	return calls
 }
 
+// withoutCalls is calls less those in drop.
+func withoutCalls(calls, drop []domain.ToolPart) []domain.ToolPart {
+	var out []domain.ToolPart
+	for _, c := range calls {
+		if !slices.ContainsFunc(drop, func(d domain.ToolPart) bool { return d.ToolCallID == c.ToolCallID }) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 func readyToolCallsAfterApproval(parts []domain.Part) []domain.ToolPart {
 	var calls []domain.ToolPart
 	for _, p := range parts {
@@ -644,7 +726,8 @@ func isStreamingContentChunk(c stream.Chunk) bool {
 		stream.ToolInputDeltaChunk,
 		stream.SourceURLChunk,
 		stream.FileChunk,
-		stream.DataArtifactChunk:
+		stream.DataArtifactChunk,
+		stream.DataThoughtChunk:
 		return true
 	default:
 		return false

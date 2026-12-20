@@ -5,7 +5,7 @@ import { cn } from "./cn";
 export const Popover = BasePopover;
 
 export const popoverPopupClass =
-  "macos-no-drag z-50 origin-[var(--transform-origin)] rounded-[12px] bg-raised text-[13px] text-fg shadow-popover outline-none transition-[opacity,transform] duration-150 ease-[var(--ease-out)] data-[ending-style]:duration-100 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 dark:bg-[#2b2b2a]";
+  "macos-no-drag z-50 origin-[var(--transform-origin)] rounded-[12px] bg-raised text-[13px] text-fg shadow-popover outline-none transition-[opacity,scale] duration-150 ease-[var(--ease-out)] data-[ending-style]:duration-100 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 dark:bg-[#2f2f2f]";
 
 export function PopoverPopup({
   children,

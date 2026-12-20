@@ -49,12 +49,14 @@ import {
   type SettingsResponse,
   type Skill,
   type SkillListResponse,
+  type SettingsChangedEvent,
   type SkillsChangedEvent,
   type ToolPolicy,
   type UIActionEvent,
   type UpdateAvailableEvent,
   type UpdateSettingsInput,
 } from "./mygo";
+import { setSystemAccent } from "../ui/accent";
 
 export type BridgeChannel<T = unknown> = {
   onmessage: ((value: T) => void) | null;
@@ -155,6 +157,7 @@ export interface ChatbotBridge {
     mcpStatus(listener: (payload: MCPStatusEvent) => void): () => void;
     modelsChanged(listener: (payload: ModelsChangedEvent) => void): () => void;
     skillsChanged(listener: (payload: SkillsChangedEvent) => void): () => void;
+    settingsChanged(listener: (payload: SettingsChangedEvent) => void): () => void;
     updateAvailable(listener: (payload: UpdateAvailableEvent) => void): () => void;
     uiAction(listener: (payload: UIActionEvent) => void): () => void;
   };
@@ -323,6 +326,7 @@ const defaultBridge: ChatbotBridge = {
     mcpStatus: (listener) => (isMyGo() ? events.mcpStatus.on(listener) : () => {}),
     modelsChanged: (listener) => (isMyGo() ? events.modelsChanged.on(listener) : () => {}),
     skillsChanged: (listener) => (isMyGo() ? events.skillsChanged.on(listener) : () => {}),
+    settingsChanged: (listener) => (isMyGo() ? events.settingsChanged.on(listener) : () => {}),
     updateAvailable: (listener) => (isMyGo() ? events.updateAvailable.on(listener) : () => {}),
     uiAction: (listener) => (isMyGo() ? events.uiAction.on(listener) : () => {}),
   },
@@ -428,6 +432,7 @@ export const api: ChatbotBridge = {
     mcpStatus: (listener) => getBridge().events.mcpStatus(listener),
     modelsChanged: (listener) => getBridge().events.modelsChanged(listener),
     skillsChanged: (listener) => getBridge().events.skillsChanged(listener),
+    settingsChanged: (listener) => getBridge().events.settingsChanged(listener),
     updateAvailable: (listener) => getBridge().events.updateAvailable(listener),
     uiAction: (listener) => getBridge().events.uiAction(listener),
   },
@@ -439,9 +444,7 @@ export function syncMyGoThemePreferences(): () => void {
   }
   const apply = (prefs: ThemePreferences | undefined) => {
     if (!prefs) return;
-    if (prefs.accent) {
-      document.documentElement.style.setProperty("--mygo-accent", prefs.accent);
-    }
+    setSystemAccent(prefs.accent);
     document.documentElement.dataset.reduceTransparency = prefs.reduceTransparency ? "true" : "false";
     document.documentElement.dataset.reduceMotion = prefs.reduceMotion ? "true" : "false";
   };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { cn } from "../ui/cn";
 
-/** Seconds since it mounted, from the first whole second: "18s". */
+/** Time since it mounted, from the first whole second: "18s", "1m 12s". */
 export function Elapsed({ prefix = "", className }: { prefix?: string; className?: string }) {
   const [start] = useState(() => Date.now());
   const [now, setNow] = useState(start);
@@ -13,7 +13,7 @@ export function Elapsed({ prefix = "", className }: { prefix?: string; className
   return s >= 1 ? (
     <span className={cn("tabular shrink-0 text-fg-3", className)}>
       {prefix}
-      {s}s
+      {s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}
     </span>
   ) : null;
 }

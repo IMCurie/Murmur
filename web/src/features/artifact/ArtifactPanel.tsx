@@ -1,14 +1,17 @@
 import { mermaid } from "@streamdown/mermaid";
-import { AlertTriangle, Check, Copy, Wrench, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, Copy, Wrench, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
 import type { ArtifactDetail, ArtifactKind } from "../../bridge/mygo";
 import { ARTIFACT_WIDTH, useUIStore, type ArtifactDraft } from "../../stores/uiStore";
+import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
+import { IconSwap } from "../../ui/IconSwap";
+import { ChatOutputsView } from "../outputs/ChatOutputsView";
 import { MAX_AUTO_FIX_ATTEMPTS } from "./autofix";
-import { countLines, draftProgress, KIND_LABEL } from "./draft";
+import { countLines, draftProgress } from "./draft";
 import { isLivePreviewable, LivePreview } from "./LivePreview";
 import { ARTIFACT_SANDBOX_ATTR, buildArtifactSrcDoc, buildMCPAppSrcDoc, isBreakingIssue, isPreviewMessage } from "./sandbox";
 
@@ -17,6 +20,9 @@ export function ArtifactPanel() {
   const activeArtifact = useUIStore((s) => s.activeArtifact);
   const activeMCPApp = useUIStore((s) => s.activeMCPApp);
   const closeArtifact = useUIStore((s) => s.closeArtifact);
+  const showOutputs = useUIStore((s) => s.panelView === "outputs");
+  const outputsBack = useUIStore((s) => s.outputsBack);
+  const openOutputs = useUIStore((s) => s.openOutputs);
   const artifactWidth = useUIStore((s) => s.artifactWidth);
   const setArtifactWidth = useUIStore((s) => s.setArtifactWidth);
   const activeDraftId = useUIStore((s) => s.activeDraftId);
@@ -282,23 +288,6 @@ export function ArtifactPanel() {
           ? handoffRef.current
           : null;
 
-  const subtitle: ReactNode = editing ? (
-    <span className="tabular text-shimmer">{draftProgress(liveDraft!)}…</span>
-  ) : draft ? (
-    <span className="tabular">
-      {writing ? <span className="text-shimmer">{draftProgress(draft)}…</span> : `${countLines(draft.content).toLocaleString()} lines · not saved`}
-    </span>
-  ) : activeMCPApp ? (
-    "MCP app"
-  ) : showing === "loading" ? (
-    "Loading…"
-  ) : (
-    <>
-      {KIND_LABEL[currentKind] ?? currentKind}
-      {detail && detail.version.version > 1 && <span className="tabular"> · Version {detail.version.version}</span>}
-    </>
-  );
-
   const seg = (active: boolean) =>
     cn(
       "macos-no-drag inline-flex h-[24px] cursor-default items-center rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 disabled:opacity-40",
@@ -309,7 +298,7 @@ export function ArtifactPanel() {
     <aside
       data-testid="artifact-panel"
       style={{ width: artifactWidth }}
-      className="relative flex h-full shrink-0 flex-col py-1.5 pr-1.5"
+      className="relative flex h-full shrink-0 flex-col"
     >
       <div
         role="separator"
@@ -337,15 +326,27 @@ export function ArtifactPanel() {
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-main shadow-panel">
-        <div className="macos-drag relative flex h-[52px] shrink-0 items-center gap-2 border-b border-line pl-4 pr-2">
-          <div className="min-w-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-l border-line bg-main">
+        {/* Over the artifact, which stays loaded underneath for the way back. */}
+        {showOutputs && <ChatOutputsView />}
+        <div
+          inert={showOutputs || undefined}
+          className={cn("macos-drag relative flex h-[52px] shrink-0 items-center gap-2 border-b border-line pr-2", outputsBack ? "pl-2" : "pl-4")}
+        >
+          {outputsBack && (
+            <Button variant="ghost" size="icon" onClick={openOutputs} title="Back to this chat" aria-label="Back to this chat" data-testid="artifact-panel-back">
+              <ChevronLeft />
+            </Button>
+          )}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <div title={currentTitle} data-testid="artifact-panel-title" className="truncate text-[13px] leading-[1.3] font-semibold tracking-[-0.01em] text-fg">
               {currentTitle}
             </div>
-            <div data-testid="artifact-panel-status" className="truncate text-[11.5px] leading-[1.3] text-fg-3">
-              {subtitle}
-            </div>
+            {draft && !writing && (
+              <Badge tone="warning" data-testid="artifact-panel-unsaved">
+                Not saved
+              </Badge>
+            )}
           </div>
           <div role="tablist" aria-label="View" className="mr-1 inline-flex shrink-0 rounded-[8px] bg-sunken p-[2px]">
             <button
@@ -372,7 +373,7 @@ export function ArtifactPanel() {
             </button>
           </div>
           <Button variant="ghost" size="icon" onClick={() => void handleCopy()} disabled={!currentCode} title="Copy code" aria-label="Copy code">
-            {copied ? <Check className="text-success" /> : <Copy />}
+            <IconSwap on={copied} off={<Copy />} onIcon={<Check className="text-success" />} />
           </Button>
           <Button variant="ghost" size="icon" onClick={closeArtifact} title="Close panel" aria-label="Close panel">
             <X />
@@ -380,7 +381,7 @@ export function ArtifactPanel() {
           {writing && <span aria-hidden className="artifact-progress absolute inset-x-0 -bottom-px h-[2px]" />}
         </div>
 
-        {showing === "saved" && (fixingThis || failureThis) && (
+        {showing === "saved" && !showOutputs && (fixingThis || failureThis) && (
           <PreviewBanner
             fixing={fixingThis}
             failure={failureThis}
@@ -388,7 +389,7 @@ export function ArtifactPanel() {
           />
         )}
 
-        <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div inert={showOutputs || undefined} className="relative min-h-0 flex-1 overflow-hidden">
           {/* Under the saved preview, which renders over it once loaded. */}
           {live && <LivePreview key="live" content={live.content} kind={live.kind} className={cn("absolute inset-0", resizing && "pointer-events-none")} />}
           {showing === "draft" &&
@@ -421,7 +422,7 @@ export function ArtifactPanel() {
                   );
                 }}
                 className={cn(
-                  "absolute inset-0 h-full w-full border-0 bg-white dark:bg-[#1c1c1b]",
+                  "absolute inset-0 h-full w-full border-0 bg-white dark:bg-[#212121]",
                   !frameReady && "opacity-0",
                   editing && "opacity-60",
                   resizing && "pointer-events-none",
@@ -484,7 +485,7 @@ function PreviewBanner({
         {first && <span className="font-mono text-[11.5px]"> · {first}</span>}
         {more > 0 && <span className="tabular text-fg-3"> +{more} more</span>}
       </span>
-      <Button variant="secondary" size="sm" onClick={onFix} className="shrink-0">
+      <Button variant="primary" size="sm" onClick={onFix} className="shrink-0">
         <Wrench className="h-3.5 w-3.5" />
         Ask to fix
       </Button>
@@ -527,7 +528,7 @@ function CodeView({ code, live = false }: { code: string; live?: boolean }) {
       className="h-full overflow-auto bg-code font-mono text-[12.5px] leading-[1.65]"
     >
       <div className="flex min-w-max py-4">
-        <pre aria-hidden className="sticky left-0 shrink-0 bg-code pr-4 pl-4 text-right text-fg-4 select-none">
+        <pre aria-hidden className="sticky left-0 shrink-0 bg-code pr-4 pl-4 text-right text-fg-3 select-none">
           {gutter}
         </pre>
         <pre data-testid="artifact-code" className="pr-6 whitespace-pre text-fg select-text">

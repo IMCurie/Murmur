@@ -77,7 +77,7 @@ export function LivePreview({ content, kind, className }: { content: string; kin
           sent.current = "";
           send();
         }}
-        className="absolute inset-0 h-full w-full border-0 bg-white dark:bg-[#1c1c1b]"
+        className="absolute inset-0 h-full w-full border-0 bg-white dark:bg-[#212121]"
       />
     </div>
   );

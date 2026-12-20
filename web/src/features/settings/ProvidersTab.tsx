@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { ProviderDTO, ProviderKind } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useUIStore } from "../../stores/uiStore";
+import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
 import { count } from "../../ui/format";
@@ -122,17 +123,10 @@ export function ProvidersTab() {
                     <GroupRow
                       icon={<ProviderIcon kind={p.kind} className="h-5 w-5" />}
                       title={p.name}
-                      hint={[p.name, p.baseURL].filter(Boolean).join("\n")}
-                      detail={
-                        !p.hasKey && presetFor(p.kind).requiresKey ? (
-                          <span className="text-warning">No API key</span>
-                        ) : (
-                          <>
-                            {models.length === 0 ? "No models" : `${enabled} of ${count(models.length, "model", "models")} enabled`}
-                            {p.baseURL && <span className="font-mono"> · {p.baseURL.replace(/^https?:\/\//, "")}</span>}
-                          </>
-                        )
-                      }
+                      hint={[p.name, models.length === 0 ? "No models" : `${enabled} of ${count(models.length, "model", "models")} enabled`, p.baseURL]
+                        .filter(Boolean)
+                        .join("\n")}
+                      tags={!p.hasKey && presetFor(p.kind).requiresKey && <Badge tone="warning">No API key</Badge>}
                     >
                       <ChevronRight className="h-4 w-4 text-fg-3" />
                     </GroupRow>
@@ -162,7 +156,7 @@ function AddProviderMenu({ onPick }: { onPick: (kind: ProviderKind) => void }) {
     <Menu.Root>
       <Menu.Trigger
         data-testid="add-provider-btn"
-        className="focus-ring macos-no-drag inline-flex h-7 cursor-default items-center gap-1.5 rounded-[7px] bg-accent px-2.5 text-[12.5px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] hover:brightness-[1.06]"
+        className="focus-ring macos-no-drag inline-flex h-7 cursor-default items-center gap-1.5 rounded-[7px] bg-accent px-2.5 text-[12.5px] font-medium text-accent-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] transition-[filter,scale] duration-150 ease-[var(--ease-out)] hover:brightness-[1.06] active:scale-[0.97] active:brightness-95"
       >
         <Plus className="h-3.5 w-3.5" />
         Add Provider
@@ -258,7 +252,7 @@ function ProviderDetail({
   };
 
   const baseURLField = (
-    <Field label="Base URL" hint={preset.needsBaseURL ? undefined : "Leave empty to use the official endpoint."}>
+    <Field label="Base URL">
       <input
         type="text"
         value={baseURL}
@@ -292,7 +286,7 @@ function ProviderDetail({
                 className={formInputClass}
               />
             </Field>
-            <Field label="ID" hint={isNew ? (idTaken ? undefined : "Stored with chats; can't be changed later.") : undefined} error={idTaken ? "Another provider uses this ID." : undefined}>
+            <Field label="ID" error={idTaken ? "Another provider uses this ID." : undefined}>
               <input
                 type="text"
                 value={id}
@@ -308,17 +302,13 @@ function ProviderDetail({
 
           <Field
             label="API Key"
-            hint={
-              existing?.hasKey && !apiKey ? (
-                "Saved in your Keychain. Type a new key to replace it."
-              ) : preset.keyURL ? (
-                <>
-                  Get one at{" "}
-                  <a href={preset.keyURL} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                    {new URL(preset.keyURL).host}
-                  </a>
-                </>
-              ) : undefined
+            action={
+              !existing?.hasKey &&
+              preset.keyURL && (
+                <a href={preset.keyURL} target="_blank" rel="noreferrer" className="cursor-default text-accent-text hover:underline">
+                  Get a Key
+                </a>
+              )
             }
           >
             <div className="relative">
@@ -347,7 +337,7 @@ function ProviderDetail({
             (advanced ? (
               baseURLField
             ) : (
-              <button type="button" onClick={() => setAdvanced(true)} className="cursor-default text-[12px] font-medium text-accent hover:underline">
+              <button type="button" onClick={() => setAdvanced(true)} className="cursor-default text-[12px] font-medium text-accent-text hover:underline">
                 Custom Base URL…
               </button>
             ))}

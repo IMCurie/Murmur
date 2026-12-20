@@ -79,7 +79,7 @@ func (d *Desktop) EnsureMainWindow() *mygo.Window {
 		TitleBarHeight:       44,
 		Transparent:          true,
 		Vibrancy:             mygo.VibrancySidebar,
-		BackgroundColor:      "light-dark(#ffffff, #1c1c1e)",
+		BackgroundColor:      "light-dark(#ffffff, #212121)",
 		StateKey:             "main",
 		URL:                  "/",
 	})
@@ -118,7 +118,7 @@ func (d *Desktop) EnsureSettingsWindow() *mygo.Window {
 		TitleBarStyle:        mygo.TitleBarHidden,
 		TrafficLightPosition: &mygo.Point{X: 16, Y: 15},
 		TitleBarHeight:       44,
-		BackgroundColor:      "light-dark(#f5f5f7, #1c1c1e)",
+		BackgroundColor:      "light-dark(#f9f9f9, #181818)",
 		StateKey:             "settings",
 		URL:                  "/settings",
 	})
@@ -396,6 +396,15 @@ func (d *Desktop) attachNavigationGuard(win *mygo.Window) {
 			_ = d.rt.openExternal(req.URL)
 		}
 		return nil
+	})
+	// A right-click must not offer the web view's page navigation: an app window has no
+	// Back or Forward, and Reload would drop a reply mid-stream. Copy, Look Up, Translate,
+	// spelling and Services stay. Reload stays in dev builds, where it is the dev loop.
+	page.OnContextMenu(func(e *mygo.ContextMenuEvent) {
+		e.Menu.Remove(mygo.ContextMenuBack, mygo.ContextMenuForward)
+		if d.devURL == "" {
+			e.Menu.Remove(mygo.ContextMenuReload)
+		}
 	})
 }
 

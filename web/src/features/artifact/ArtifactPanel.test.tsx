@@ -117,7 +117,7 @@ describe("ArtifactPanel while an artifact is being written", () => {
     render(<ArtifactPanel />);
 
     expect(screen.getByTestId("artifact-panel-title").textContent).toBe("Landing");
-    expect(screen.getByTestId("artifact-panel-status").textContent).toContain("Writing · 2 lines");
+    expect(screen.queryByTestId("artifact-panel-unsaved")).toBeNull();
     expect(screen.getByTestId("artifact-live-preview")).toBeTruthy();
     expect(screen.queryByTestId("artifact-code")).toBeNull();
 
@@ -142,7 +142,6 @@ describe("ArtifactPanel while an artifact is being written", () => {
       }),
     );
     expect(screen.getByTestId("artifact-code").textContent).toBe("export default function C() {\n  return null;\n}");
-    expect(screen.getByTestId("artifact-panel-status").textContent).toContain("3 lines");
   });
 
   it("keeps the last code on screen when the stream ends before the artifact is saved", () => {
@@ -155,7 +154,7 @@ describe("ArtifactPanel while an artifact is being written", () => {
     act(() => useUIStore.setState({ draft: null }));
     act(() => screen.getByTestId("artifact-tab-code").click());
     expect(screen.getByTestId("artifact-code").textContent).toBe("<p>");
-    expect(screen.getByTestId("artifact-panel-status").textContent).toContain("not saved");
+    expect(screen.getByTestId("artifact-panel-unsaved").textContent).toBe("Not saved");
   });
 
   it("shows a loading state while a saved artifact is fetched", async () => {

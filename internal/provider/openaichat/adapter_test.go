@@ -419,3 +419,163 @@ func TestOpenAIChatFixtures(t *testing.T) {
 		}
 	})
 }
+
+func TestListModelsReadsWhatTheListSaysAboutEachModel(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"object":"list","data":[
+			{"id":"anthropic/claude-sonnet-5.5","object":"model","context_length":1000000,
+			 "supported_parameters":["max_tokens","reasoning","tools"],
+			 "architecture":{"input_modalities":["text","image","file"]}},
+			{"id":"meta/llama-tiny","object":"model","context_length":8192,
+			 "supported_parameters":["max_tokens"],"architecture":{"input_modalities":["text"]}},
+			{"id":"deepseek-flash","object":"model"}
+		]}`)
+	}))
+	defer srv.Close()
+	a, err := openaichat.New(domain.ProviderConfig{ID: "or", Kind: domain.ProviderOpenRouter, BaseURL: srv.URL}, "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	models, err := a.ListModels(context.Background())
+	if err != nil {
+		t.Fatalf("list models: %v", err)
+	}
+	byID := map[string]domain.ModelInfo{}
+	for _, m := range models {
+		byID[m.Ref.Model] = m
+	}
+
+	sonnet := byID["anthropic/claude-sonnet-5.5"]
+	if !sonnet.Caps.Reasoning || !sonnet.Caps.Tools || !sonnet.Caps.Vision || !sonnet.Caps.PDF || sonnet.ContextWindow != 1000000 {
+		t.Fatalf("a listed thinking model should be read from its listing: %+v", sonnet)
+	}
+	tiny := byID["meta/llama-tiny"]
+	if tiny.Caps.Reasoning || tiny.Caps.Tools || tiny.Caps.Vision || tiny.ContextWindow != 8192 {
+		t.Fatalf("a model listed without reasoning, tools or images has none: %+v", tiny)
+	}
+	if flash := byID["deepseek-flash"]; flash.Caps.Reasoning || flash.ContextWindow != 128000 {
+		t.Fatalf("a model listed by id alone falls back to its name: %+v", flash)
+	}
+}
+
+func TestStepAsksAgainWithoutReasoningEffortWhenTheServerRefusesIt(t *testing.T) {
+	sseData, err := os.ReadFile(fixturePath(t, "plain-text", "response.sse"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		if strings.Contains(string(b), "reasoning_effort") {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"message":"Unknown parameter: reasoning_effort","type":"invalid_request_error"}}`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write(sseData)
+	}))
+	defer srv.Close()
+	a, err := openaichat.New(domain.ProviderConfig{ID: "ds", Kind: domain.ProviderDeepSeek, BaseURL: srv.URL}, "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := provider.StepRequest{
+		Model:   "deepseek-flash",
+		History: []domain.Message{{Role: domain.RoleUser, Parts: []domain.Part{domain.TextPart{Text: "Hi"}}}},
+		Options: provider.ModelOptions{ReasoningEffort: "high"},
+	}
+	var chunks []stream.Chunk
+	res, err := a.Step(context.Background(), req, func(c stream.Chunk) error {
+		chunks = append(chunks, c)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("step should succeed on the second try: %v", err)
+	}
+	if len(bodies) != 2 || strings.Contains(bodies[1], "reasoning_effort") {
+		t.Fatalf("want one retry without reasoning_effort, got %d requests: %q", len(bodies), bodies)
+	}
+	if res.Finish != provider.FinishStop || len(chunks) == 0 {
+		t.Fatalf("unexpected result %+v with %d chunks", res, len(chunks))
+	}
+
+	// Without an effort to drop, a refusal is just an error.
+	bodies = nil
+	req.Options.ReasoningEffort = ""
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bodies = append(bodies, "x")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":{"message":"bad","type":"invalid_request_error"}}`)
+	})
+	if _, err := a.Step(context.Background(), req, func(stream.Chunk) error { return nil }); err == nil || len(bodies) != 1 {
+		t.Fatalf("want one failed request, got err=%v after %d", err, len(bodies))
+	}
+}
+
+func TestStepTakesInlineThinkingOutOfTheReply(t *testing.T) {
+	var sse strings.Builder
+	for _, content := range []string{"<think>\nPlan", " the page.</thi", "nk>\n\nHere", " it is."} {
+		b, _ := json.Marshal(content)
+		sse.WriteString(`data: {"id":"c","object":"chat.completion.chunk","created":1,"model":"qwen3","choices":[{"index":0,"delta":{"content":` + string(b) + `},"finish_reason":null}]}` + "\n\n")
+	}
+	sse.WriteString(`data: {"id":"c","object":"chat.completion.chunk","created":1,"model":"qwen3","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}` + "\n\ndata: [DONE]\n\n")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, sse.String())
+	}))
+	defer srv.Close()
+	a, err := openaichat.New(domain.ProviderConfig{ID: "q", Kind: domain.ProviderOpenAICompatible, BaseURL: srv.URL}, "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := provider.StepRequest{
+		Model:   "qwen3",
+		History: []domain.Message{{Role: domain.RoleUser, Parts: []domain.Part{domain.TextPart{Text: "Hi"}}}},
+	}
+	asm := stream.NewAssembler(nil)
+	var kinds []string
+	if _, err := a.Step(context.Background(), req, func(c stream.Chunk) error {
+		kinds = append(kinds, c.ChunkType())
+		return asm.Apply(c)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"reasoning-start", "reasoning-delta", "reasoning-delta", "reasoning-end", "text-start", "text-delta", "text-delta", "text-end"}; !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("chunks: got %v, want %v", kinds, want)
+	}
+	parts := asm.Parts()
+	if len(parts) != 2 {
+		t.Fatalf("want a thought and a reply, got %#v", parts)
+	}
+	if r, ok := parts[0].(domain.ReasoningPart); !ok || r.Text != "Plan the page." {
+		t.Fatalf("thought: %#v", parts[0])
+	}
+	if r, ok := parts[1].(domain.TextPart); !ok || r.Text != "Here it is." {
+		t.Fatalf("reply: %#v", parts[1])
+	}
+}
+
+func TestStepSaysWhyTheServerRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPaymentRequired)
+		_, _ = io.WriteString(w, `{"error":{"message":"This request requires more credits, or fewer max_tokens.","code":402}}`)
+	}))
+	defer srv.Close()
+	a, err := openaichat.New(domain.ProviderConfig{ID: "or", Kind: domain.ProviderOpenRouter, BaseURL: srv.URL}, "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := provider.StepRequest{
+		Model:   "x-ai/grok-4.7",
+		History: []domain.Message{{Role: domain.RoleUser, Parts: []domain.Part{domain.TextPart{Text: "Hi"}}}},
+	}
+	_, err = a.Step(context.Background(), req, func(stream.Chunk) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), "402") || !strings.Contains(err.Error(), "requires more credits") {
+		t.Fatalf("the error should carry the server's reason, got %v", err)
+	}
+}

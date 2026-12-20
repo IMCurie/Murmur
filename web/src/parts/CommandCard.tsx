@@ -89,7 +89,7 @@ export function CommandOutputBlock({ part }: { part: ToolRendererProps["part"] }
   const isRunning = part.state === "input-streaming" || part.state === "input-available" || part.state === "approval-responded";
   return (
     <>
-        <div className="overflow-hidden rounded-[10px] bg-[#1d1d1c] font-mono text-[12px] leading-[1.6] text-[#e8e6e1] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
+        <div className="overflow-hidden rounded-[10px] bg-[#1b1b1b] font-mono text-[12px] leading-[1.6] text-[#e8e8e8] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
           <div className="border-b border-white/8 px-3 py-2 text-white/55">
             <span className="text-[#7fd6a4]">$</span> {input.command}
           </div>
@@ -138,14 +138,14 @@ export function ChangedFiles({ conversationId, part }: { conversationId: string;
               key={file.path}
               className="group flex min-w-[220px] max-w-[320px] items-center gap-3 rounded-[12px] bg-raised p-2 pr-2.5 shadow-raised"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-accent-soft text-[10px] font-bold text-accent">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-accent-soft text-[10px] font-bold text-accent-text">
                 {fileExt(file.path)}
               </span>
-              <span className="min-w-0 flex-1" title={file.path}>
-                <span className="block truncate text-[13px] font-medium text-fg">{baseName(file.path)}</span>
-                <span className="block truncate text-[11.5px] text-fg-3">
-                  {[dirName(file.path), typeof file.size === "number" ? formatBytes(file.size) : ""].filter(Boolean).join(" · ")}
-                </span>
+              <span
+                className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg"
+                title={[file.path, typeof file.size === "number" ? formatBytes(file.size) : ""].filter(Boolean).join("\n")}
+              >
+                {baseName(file.path)}
               </span>
               <span className="flex shrink-0 items-center">
                 <Button variant="ghost" size="icon" title="Open" aria-label="Open" onClick={() => void handleOpenFile(file.path)}>
@@ -169,11 +169,6 @@ export function ChangedFiles({ conversationId, part }: { conversationId: string;
 
 function baseName(p: string): string {
   return p.split("/").pop() || p;
-}
-
-function dirName(p: string): string {
-  const parts = p.split("/");
-  return parts.length > 1 ? parts.slice(0, -1).join("/") : "";
 }
 
 function fileExt(p: string): string {

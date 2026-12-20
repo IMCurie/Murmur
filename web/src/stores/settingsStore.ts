@@ -12,6 +12,7 @@ import type {
 const DEFAULT_APP_SETTINGS: AppSettings = {
   maxSteps: 20,
   runCommandEnabled: true,
+  summarizeThinking: true,
   allowedReadPaths: [],
   linkedSkillDirs: [],
 };
@@ -24,6 +25,8 @@ interface SettingsState {
   selectedModel: ModelRef | null;
   loaded: boolean;
   hydrate: () => Promise<void>;
+  /** Fetches the app settings again, when another window saved them. */
+  reloadSettings: () => Promise<void>;
   refreshProviders: () => Promise<void>;
   refreshModels: (providerId: string, refreshRemote?: boolean) => Promise<ModelInfo[]>;
   saveProvider: (input: SaveProviderInput) => Promise<ProviderDTO>;
@@ -120,6 +123,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     } catch {
       set({ loaded: true });
     }
+  },
+
+  reloadSettings: async () => {
+    const res = await api.settings.get();
+    set({
+      settings: res.settings ?? DEFAULT_APP_SETTINGS,
+      searchKeyConfigured: res.searchKeyConfigured ?? {},
+    });
   },
 
   refreshProviders: async () => {

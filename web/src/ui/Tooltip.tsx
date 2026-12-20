@@ -24,7 +24,7 @@ export function Tip({
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner side={side} sideOffset={6} className="z-[70]">
-          <BaseTooltip.Popup className="flex origin-[var(--transform-origin)] items-center gap-2 rounded-[6px] bg-[#262523] px-2 py-[3px] text-[11.5px] font-medium text-white/95 shadow-[0_4px_12px_rgba(0,0,0,0.14)] transition-[opacity,transform] duration-[125ms] ease-[var(--ease-out)] data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[instant]:duration-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 dark:bg-[#3b3a38] dark:shadow-[0_0_0_0.5px_rgba(255,255,255,0.08),0_4px_12px_rgba(0,0,0,0.4)]">
+          <BaseTooltip.Popup className="flex origin-[var(--transform-origin)] items-center gap-2 rounded-[6px] bg-[#232323] px-2 py-[3px] text-[11.5px] font-medium text-white/95 shadow-[0_4px_12px_rgba(0,0,0,0.14)] transition-[opacity,scale] duration-[125ms] ease-[var(--ease-out)] data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[instant]:duration-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 dark:bg-[#3a3a3a] dark:shadow-[0_0_0_0.5px_rgba(255,255,255,0.08),0_4px_12px_rgba(0,0,0,0.4)]">
             {text}
             {shortcut && <span className="tabular text-white/50">{shortcut}</span>}
           </BaseTooltip.Popup>

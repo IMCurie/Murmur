@@ -20,6 +20,8 @@ type Message struct {
 	Status         MessageStatus  `json:"status"`
 	ErrorText      string         `json:"errorText,omitempty"`
 	CreatedAt      time.Time      `json:"createdAt"`
+	// DurationMs is how long a reply worked, in all its runs.
+	DurationMs int64 `json:"durationMs,omitempty"`
 }
 
 type wireMessage struct {
@@ -33,6 +35,7 @@ type wireMessage struct {
 	Status         MessageStatus   `json:"status"`
 	ErrorText      string          `json:"errorText,omitempty"`
 	CreatedAt      time.Time       `json:"createdAt"`
+	DurationMs     int64           `json:"durationMs,omitempty"`
 }
 
 func (m Message) MarshalJSON() ([]byte, error) {
@@ -51,6 +54,7 @@ func (m Message) MarshalJSON() ([]byte, error) {
 		Status:         m.Status,
 		ErrorText:      m.ErrorText,
 		CreatedAt:      m.CreatedAt,
+		DurationMs:     m.DurationMs,
 	})
 }
 
@@ -74,6 +78,7 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 		Status:         w.Status,
 		ErrorText:      w.ErrorText,
 		CreatedAt:      w.CreatedAt,
+		DurationMs:     w.DurationMs,
 	}
 	return nil
 }
@@ -480,11 +485,19 @@ type AppSettings struct {
 	RunCommandEnabled bool      `json:"runCommandEnabled"`
 	AllowedReadPaths  []string  `json:"allowedReadPaths,omitempty"`
 	LinkedSkillDirs   []string  `json:"linkedSkillDirs,omitempty"`
+	// SummarizeThinking has the title model write a short line for each
+	// stretch of a model's thinking, which the app shows in its place.
+	SummarizeThinking bool `json:"summarizeThinking"`
+	// Accent colors highlights and selected controls: a preset's name
+	// ("amber", "blue", ...), "system" for the desktop's accent, or a
+	// "#rrggbb" of the user's own. Empty is the default, amber.
+	Accent string `json:"accent,omitempty"`
 }
 
 func DefaultAppSettings() AppSettings {
 	return AppSettings{
 		MaxSteps:          20,
 		RunCommandEnabled: true,
+		SummarizeThinking: true,
 	}
 }

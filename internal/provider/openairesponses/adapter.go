@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -330,7 +331,7 @@ func (a *Adapter) Step(ctx context.Context, req core.StepRequest, emit func(stre
 		if ctx.Err() != nil {
 			return core.StepResult{Finish: core.FinishOther, Usage: usage}, ctx.Err()
 		}
-		return core.StepResult{Finish: core.FinishError, Usage: usage}, fmt.Errorf("openai responses stream: %w", err)
+		return core.StepResult{Finish: core.FinishError, Usage: usage}, fmt.Errorf("openai responses stream: %w", explain(err))
 	}
 	if ctx.Err() != nil {
 		return core.StepResult{Finish: core.FinishOther, Usage: usage}, ctx.Err()
@@ -723,4 +724,16 @@ func buildUserContent(parts []domain.Part, loader core.AttachmentLoader) (respon
 		}
 	}
 	return content, nil
+}
+
+// explain adds what the server said to an API error, which the SDK leaves out
+// of the error's text: "402 Payment Required" alone does not say why.
+func explain(err error) error {
+	var apiErr *sdk.Error
+	if errors.As(err, &apiErr) {
+		if msg := strings.TrimSpace(apiErr.Message); msg != "" {
+			return fmt.Errorf("%w: %s", err, msg)
+		}
+	}
+	return err
 }
