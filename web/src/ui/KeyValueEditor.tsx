@@ -71,7 +71,7 @@ export function KeyValueEditor({
         <button
           type="button"
           onClick={() => onChange([...rows, { key: "", value: "" }])}
-          className="flex h-7 cursor-default items-center gap-1 rounded-[6px] px-1 text-[12px] font-medium text-accent hover:underline"
+          className="flex h-7 cursor-default items-center gap-1 rounded-[6px] px-1 text-[12px] font-medium text-accent-text hover:underline"
         >
           <Plus className="h-3.5 w-3.5" />
           {addLabel}

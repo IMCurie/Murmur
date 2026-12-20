@@ -94,7 +94,7 @@ export function ModelsTab() {
         </div>
       ) : (
         <>
-          <div className="sticky -top-4 z-10 -mx-2 mb-4 flex items-center gap-2 bg-elevated/90 px-2 py-2 backdrop-blur-md">
+          <div className="sticky -top-4 z-10 -mx-2 mb-4 flex items-center gap-2 bg-main/90 px-2 py-2 backdrop-blur-md">
             <SearchField
               ref={searchRef}
               value={query}
@@ -156,7 +156,6 @@ function ProviderSection({
   const refreshModels = useSettingsStore((s) => s.refreshModels);
   const setModelsEnabled = useSettingsStore((s) => s.setModelsEnabled);
   const [refreshing, setRefreshing] = useState(false);
-  const enabledCount = all.filter((m) => m.enabled).length;
   const big = all.length > COLLAPSE_OVER;
   const open = forceOpen || disclosure.isOpen(provider.id, !big);
 
@@ -204,9 +203,6 @@ function ProviderSection({
           <Chevron open={open} hidden={forceOpen} />
           <ProviderIcon kind={provider.kind} className="h-[18px] w-[18px]" />
           <span className="truncate text-[13px] font-semibold text-fg">{provider.name}</span>
-          <span className="tabular shrink-0 text-[11.5px] text-fg-3">
-            {all.length === 0 ? "No models" : forceOpen ? `${shown.length} of ${all.length}` : `${enabledCount} of ${all.length} enabled`}
-          </span>
         </button>
         <Button
           variant="ghost"
@@ -234,7 +230,7 @@ function ProviderSection({
         (all.length === 0 ? (
           <div className="border-t border-line px-4 py-5 text-center text-[12.5px] text-fg-3">
             No models yet.{" "}
-            <button type="button" className="cursor-default text-accent hover:underline" onClick={() => void handleRefresh()}>
+            <button type="button" className="cursor-default text-accent-text hover:underline" onClick={() => void handleRefresh()}>
               Fetch from {provider.name}
             </button>
           </div>
@@ -294,14 +290,11 @@ function VendorGroup({
           <Chevron open={open} hidden={forceOpen} />
           <VendorIcon vendor={vendor} className="h-[14px] w-[14px]" />
           <span className="truncate text-[12px] font-semibold text-fg-2">{VENDOR_LABEL[vendor]}</span>
-          <span className="tabular text-[11px] text-fg-3">
-            {enabled}/{models.length}
-          </span>
         </button>
         <button
           type="button"
           onClick={() => onBulk(models, !allOn)}
-          className="cursor-default text-[11.5px] font-medium text-accent opacity-0 transition-opacity hover:underline focus-visible:opacity-100 group-hover/vendor:opacity-100"
+          className="cursor-default text-[11.5px] font-medium text-accent-text opacity-0 transition-opacity hover:underline focus-visible:opacity-100 group-hover/vendor:opacity-100"
         >
           {allOn ? "Disable All" : "Enable All"}
         </button>

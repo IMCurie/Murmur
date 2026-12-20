@@ -198,8 +198,10 @@ func (s *ProviderService) ListModels(ctx context.Context, id string, refresh boo
 		return nil, err
 	}
 	existingEnabled := make(map[string]bool, len(existing))
+	knownToReason := make(map[string]bool, len(existing))
 	for _, m := range existing {
 		existingEnabled[m.Ref.Model] = m.Enabled
+		knownToReason[m.Ref.Model] = m.Caps.Reasoning
 	}
 	// Known models keep their flag. New models start enabled only on a
 	// provider's first fetch of a short list; aggregators like OpenRouter
@@ -207,6 +209,10 @@ func (s *ProviderService) ListModels(ctx context.Context, id string, refresh boo
 	enableNew := len(existing) == 0 && len(fetched) <= autoEnableModelLimit
 	for i := range fetched {
 		fetched[i].Ref.Provider = pid
+		// A model seen thinking stays one that thinks, whatever its listing says.
+		if knownToReason[fetched[i].Ref.Model] {
+			fetched[i].Caps.Reasoning = true
+		}
 		if prev, ok := existingEnabled[fetched[i].Ref.Model]; ok {
 			fetched[i].Enabled = prev
 		} else {

@@ -188,7 +188,7 @@ export function McpServerDetail({
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Name" hint="How the server appears in Murmur.">
+            <Field label="Name">
               <input
                 data-testid="mcp-name-input"
                 value={form.name}
@@ -198,7 +198,7 @@ export function McpServerDetail({
                 autoFocus={isNew && !initial}
               />
             </Field>
-            <Field label="ID" hint={isNew ? "Prefixes tool names the model sees. Must be unique." : "Can't be changed after saving."}>
+            <Field label="ID">
               <input
                 data-testid="mcp-id-input"
                 value={form.id}
@@ -216,7 +216,7 @@ export function McpServerDetail({
 
           {form.kind === "stdio" ? (
             <>
-              <Field label="Command" hint="Paste a whole command line and it's split into arguments.">
+              <Field label="Command">
                 <input
                   data-testid="mcp-command-input"
                   value={form.command}
@@ -228,7 +228,7 @@ export function McpServerDetail({
                   className={cn(formInputClass, "font-mono")}
                 />
               </Field>
-              <Field label="Arguments" hint="One per line, so arguments with spaces need no quoting.">
+              <Field label="Arguments">
                 <textarea
                   data-testid="mcp-args-input"
                   value={form.args}
@@ -239,12 +239,12 @@ export function McpServerDetail({
                   className="field block w-full resize-y rounded-[8px] px-2.5 py-2 font-mono text-[12px] leading-[1.6] text-fg"
                 />
               </Field>
-              <Field label="Working Directory" hint="Optional. Relative paths in arguments resolve from here.">
+              <Field label="Working Directory">
                 <div className="flex gap-1.5">
                   <input
                     value={form.cwd}
                     onChange={(e) => patch({ cwd: e.target.value })}
-                    placeholder="~/code/my-server"
+                    placeholder="Optional"
                     {...codeInputProps}
                     className={cn(formInputClass, "font-mono")}
                   />
@@ -291,9 +291,6 @@ export function McpServerDetail({
                   addLabel="Add Header"
                 />
               )}
-              {form.auth === "oauth" && (
-                <p className="text-[12px] text-fg-3">After saving, Murmur opens your browser to sign in. Tokens are kept in your Keychain.</p>
-              )}
             </>
           )}
         </GroupBody>
@@ -315,10 +312,7 @@ export function McpServerDetail({
       )}
 
       <Group title="Permissions">
-        <GroupRow
-          title="Run tools without asking"
-          detail="Every tool from this server runs without approval, unless set otherwise below."
-        >
+        <GroupRow title="Run tools without asking">
           <Switch checked={form.autoApprove} aria-label="Run tools without asking" onCheckedChange={(autoApprove) => patch({ autoApprove })} />
         </GroupRow>
       </Group>
@@ -410,7 +404,7 @@ function ToolsGroup({ item, autoApprove }: { item: MCPServerItem; autoApprove: b
     >
       {open ? (
         item.tools.map((tool) => (
-          <GroupRow key={tool.qualifiedName} title={<span className="font-mono text-[12px]">{tool.name}</span>} detail={tool.description} hint={tool.description}>
+          <GroupRow key={tool.qualifiedName} title={<span className="font-mono text-[12px]">{tool.name}</span>} hint={tool.description}>
             <select
               aria-label={`Policy for ${tool.name}`}
               value={policy.get(tool.qualifiedName) ?? (autoApprove ? "auto" : "ask")}
@@ -458,12 +452,10 @@ function LogsGroup({ id }: { id: string }) {
         </div>
       }
     >
-      {open ? (
+      {open && (
         <pre className="max-h-64 overflow-auto px-3.5 py-2.5 font-mono text-[11px] leading-[1.55] text-fg-2">
           {logs === undefined ? "Loading…" : logs.length === 0 ? "No output yet." : logs.join("\n")}
         </pre>
-      ) : (
-        <div className="px-3.5 py-2.5 text-[12px] text-fg-3">The server's stderr, for diagnosing startup failures.</div>
       )}
     </Group>
   );

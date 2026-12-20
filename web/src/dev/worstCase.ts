@@ -100,7 +100,10 @@ function worstThread(): ConversationDetail {
     model: OPUS,
     parts: [
       { type: "step-start" },
-      { type: "reasoning", text: "Long reasoning. ".repeat(120), state: "done" },
+      { type: "reasoning", text: THOUGHT_TEXT, state: "done" },
+      // The app's summary of that thought: the backend's cap of 24 lines of 90 runes
+      // (internal/chat/thoughts.go), an unbreakable path among them, and a long stall.
+      { type: "data-thought", data: { index: 0, durationMs: 4_992_000, lines: THOUGHT_LINES, starts: THOUGHT_STARTS } },
       ...SOURCES,
       {
         type: "tool-load_skill",
@@ -129,6 +132,7 @@ function worstThread(): ConversationDetail {
         toolCallId: "w-cmd",
         state: "output-available",
         input: {
+          description: "Download the unresolved reconciliation comments as CSV and reconcile them against the Q3 SharePoint export",
           command: `curl -sS "${LONG_URL}&format=csv" | python3 -m csv_reconcile --strict --tolerance 0.0001 --out ~/Documents/Northwind/Reconciliation/2026/Q3/output.xlsx`,
           network: true,
         },
@@ -167,7 +171,29 @@ function worstThread(): ConversationDetail {
   };
 }
 
-const PANORAMA = `data:image/svg+xml;utf8,${encodeURIComponent(
+// One stretch of thinking per summary line; one quotes an unbreakable URL.
+const THOUGHT_STRETCHES = Array.from({ length: 24 }, (_, i) =>
+  i === 3
+    ? `The export lives at ${LONG_URL} and I need the comments tab. `
+    : i === 7
+      ? "王秀英的数据里营收为零，需要确认是不是导出时丢了。".repeat(3)
+      : `Step ${i + 1}: checking the reconciliation rows for currency mismatches before I compare totals. `,
+);
+const THOUGHT_TEXT = THOUGHT_STRETCHES.join("");
+const THOUGHT_STARTS = THOUGHT_STRETCHES.reduce<number[]>((acc, _s, i) => [...acc, i === 0 ? 0 : acc[i - 1]! + Array.from(THOUGHT_STRETCHES[i - 1]!).length], []);
+const THOUGHT_LINES = THOUGHT_STRETCHES.map((_, i) =>
+  i === 0
+    ? "Reconciling the Q3 SharePoint export against the unresolved comments thread for EMEA rows"
+    : i === 3
+      ? "~/Library/CloudStorage/OneDrive-NorthwindIndustriesHoldings/Shared_Documents/Q3/export.csv"
+      : i === 7
+        ? "王秀英的营收为零：确认导出时是否丢失了数据，还是该地区本季度确实没有收入"
+        : i === 12
+          ? "Ok"
+          : `Checking reconciliation rows, part ${i + 1}`,
+);
+
+const PANORAMA =`data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="200"><rect width="4000" height="200" fill="#6b8fb3"/><text x="20" y="120" font-size="80" fill="white">4000 × 200 panorama</text></svg>',
 )}`;
 

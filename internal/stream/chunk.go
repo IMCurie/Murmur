@@ -237,6 +237,26 @@ type DataArtifactChunk struct {
 func (DataArtifactChunk) isChunk()          {}
 func (DataArtifactChunk) ChunkType() string { return "data-artifact" }
 
+// ThoughtData is what the app adds to the Index-th reasoning part of a
+// message: how long it took, and short lines that say what it was about.
+type ThoughtData struct {
+	Index      int      `json:"index"`
+	DurationMs int64    `json:"durationMs,omitempty"`
+	Lines      []string `json:"lines,omitempty"`
+	// Starts[i] is where the reasoning that Lines[i] sums up begins, in
+	// characters (Unicode code points); it runs to the next line's start.
+	Starts []int `json:"starts,omitempty"`
+}
+
+// DataThoughtChunk carries ThoughtData; a later one with the same ID replaces it.
+type DataThoughtChunk struct {
+	ID   string      `json:"id"`
+	Data ThoughtData `json:"data"`
+}
+
+func (DataThoughtChunk) isChunk()          {}
+func (DataThoughtChunk) ChunkType() string { return "data-thought" }
+
 func MarshalChunk(c Chunk) ([]byte, error) {
 	if c == nil {
 		return nil, errors.New("stream: nil chunk")
@@ -293,6 +313,8 @@ func MarshalChunk(c Chunk) ([]byte, error) {
 	case ToolOutputDeniedChunk:
 		return marshalTyped(v.ChunkType(), v)
 	case DataArtifactChunk:
+		return marshalTyped(v.ChunkType(), v)
+	case DataThoughtChunk:
 		return marshalTyped(v.ChunkType(), v)
 	default:
 		return nil, fmt.Errorf("stream: unsupported chunk %T", c)
@@ -380,6 +402,8 @@ func UnmarshalChunk(data []byte) (Chunk, error) {
 		return unmarshalAs[ToolOutputDeniedChunk](data)
 	case "data-artifact":
 		return unmarshalAs[DataArtifactChunk](data)
+	case "data-thought":
+		return unmarshalAs[DataThoughtChunk](data)
 	default:
 		return nil, fmt.Errorf("stream: unknown chunk type %q", head.Type)
 	}

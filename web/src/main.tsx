@@ -6,6 +6,7 @@ import { App } from "./App";
 import type { ComponentType } from "react";
 import { MotionConfig } from "motion/react";
 import { TooltipProvider } from "./ui/Tooltip";
+import { restoreAccent } from "./ui/accent";
 
 let DevDataToggle: ComponentType | null = null;
 
@@ -19,6 +20,9 @@ async function installDemoBridge() {
   window.__CHATBOT_BRIDGE__ = withLatency(applyDataset(createDemoBridge(), currentDataset()));
   DevDataToggle = DataToggle;
 }
+
+// Before anything renders, so the app never shows in the default accent first.
+restoreAccent();
 
 const root = document.getElementById("root");
 if (root) {

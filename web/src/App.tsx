@@ -15,6 +15,7 @@ import { useSettingsStore } from "./stores/settingsStore";
 import { useSidebarStore } from "./stores/sidebarStore";
 import { useSkillsStore } from "./stores/skillsStore";
 import { useUIStore, type SettingsTab } from "./stores/uiStore";
+import { applyAccent } from "./ui/accent";
 import { Button } from "./ui/Button";
 
 /** ⌘⇧E: export the open chat, if it has been saved. */
@@ -52,7 +53,10 @@ export function App() {
   const applyConversationChanged = useSidebarStore((s) => s.applyConversationChanged);
 
   const hydrateSettings = useSettingsStore((s) => s.hydrate);
+  const reloadSettings = useSettingsStore((s) => s.reloadSettings);
   const refreshModels = useSettingsStore((s) => s.refreshModels);
+  const settingsLoaded = useSettingsStore((s) => s.loaded);
+  const accent = useSettingsStore((s) => s.settings.accent);
 
   const hydrateMCP = useMCPStore((s) => s.hydrate);
   const applyMCPStatus = useMCPStore((s) => s.applyMCPStatus);
@@ -108,6 +112,10 @@ export function App() {
       api.events.skillsChanged(() => {
         void hydrateSkills();
       }),
+      // The settings window saved: the main window takes the change, the accent with it.
+      api.events.settingsChanged(() => {
+        void reloadSettings().catch(() => {});
+      }),
       api.events.updateAvailable((evt) => {
         if (evt.version) toast.info(`Update ${evt.version} is available.`);
       }),
@@ -143,12 +151,18 @@ export function App() {
     hydrateSkills,
     loadConversations,
     refreshModels,
+    reloadSettings,
     selectConversation,
     setCommandPaletteOpen,
     startNewChat,
     toggleArtifact,
     toggleSidebar,
   ]);
+
+  // Until settings load, the accent painted at launch stands; then the saved one takes over.
+  useEffect(() => {
+    if (settingsLoaded) applyAccent(accent);
+  }, [accent, settingsLoaded]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -190,7 +204,7 @@ export function App() {
       {sidebarOpen && <Sidebar onOpenSettings={() => openSettings()} />}
 
       <div
-        className={`my-1.5 mr-1.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-main shadow-panel ${sidebarOpen ? "" : "ml-1.5"}`}
+        className={`flex min-w-0 flex-1 flex-col overflow-hidden bg-main ${sidebarOpen ? "border-l border-line" : ""}`}
       >
         <header className="macos-drag flex h-10 shrink-0 items-center gap-0.5 px-2">
           <div className={`flex min-w-0 flex-1 items-center gap-0.5 ${sidebarOpen ? "" : "pl-[70px]"}`}>
@@ -234,7 +248,7 @@ function AppToaster() {
           success: "[&_[data-icon]]:!text-success",
           error: "[&_[data-icon]]:!text-danger",
           warning: "[&_[data-icon]]:!text-warning",
-          info: "[&_[data-icon]]:!text-accent",
+          info: "[&_[data-icon]]:!text-accent-text",
         },
       }}
     />

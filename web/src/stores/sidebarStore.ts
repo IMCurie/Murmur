@@ -19,6 +19,8 @@ interface SidebarState {
   searchResults: SearchResult[];
   searching: boolean;
   loading: boolean;
+  /** The first page of history has come back (or failed): until then, no chats means not yet known. */
+  loaded: boolean;
   loadConversations: () => Promise<void>;
   loadMore: () => Promise<void>;
   hydrateActiveStates: () => Promise<void>;
@@ -64,6 +66,7 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
   searchResults: [],
   searching: false,
   loading: false,
+  loaded: false,
 
   loadConversations: async () => {
     set({ loading: true });
@@ -77,9 +80,10 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
         pinned: pinned ?? [],
         nextCursor: page.nextCursor ?? "",
         loading: false,
+        loaded: true,
       });
     } catch {
-      set({ loading: false });
+      set({ loading: false, loaded: true });
     }
   },
 

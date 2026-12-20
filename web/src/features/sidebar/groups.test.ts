@@ -27,6 +27,11 @@ describe("dateGroup", () => {
   it("treats clock skew into the future as today", () => {
     expect(dateGroup(at(2026, 11, 16), now).key).toBe("today");
   });
+
+  it("files a zero or unreadable timestamp under Older, not 1970", () => {
+    expect(dateGroup(new Date(0), now)).toEqual({ key: "older", label: "Older" });
+    expect(dateGroup(new Date("not a date"), now)).toEqual({ key: "older", label: "Older" });
+  });
 });
 
 describe("buildRows", () => {
@@ -53,6 +58,22 @@ describe("buildRows", () => {
     const rows = buildRows([], history, now, new Set(["today"]));
     expect(rows[0]).toMatchObject({ kind: "header", key: "today", collapsed: true, count: 2 });
     expect(rows[1]).toMatchObject({ kind: "header", key: "yesterday" });
+  });
+
+  it("gives each group one header when history arrives out of order", () => {
+    const rows = buildRows([], [conv("e", new Date(0)), ...history, conv("f", at(2026, 11, 16))], now, new Set());
+    expect(rows.map((r) => (r.kind === "header" ? `#${r.label}:${r.count}` : r.conv.id))).toEqual([
+      "#Today:3",
+      "a",
+      "b",
+      "f",
+      "#Yesterday:1",
+      "c",
+      "#2025:1",
+      "d",
+      "#Older:1",
+      "e",
+    ]);
   });
 
   it("renders nothing for no chats", () => {

@@ -43,6 +43,7 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
     setSearchQuery,
     runSearch,
     loadMore,
+    loaded,
   } = useSidebarStore();
 
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
@@ -118,14 +119,14 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search"
             aria-label="Search conversations"
-            className="macos-no-drag h-[30px] w-full rounded-[8px] bg-[rgba(30,26,20,0.05)] pl-8 pr-7 text-[13px] text-fg outline-none transition-shadow placeholder:text-fg-3 focus:bg-raised focus:shadow-[0_0_0_3px_var(--accent-soft),0_0_0_1px_color-mix(in_srgb,var(--accent)_45%,transparent)] dark:bg-white/7 dark:focus:bg-white/8"
+            className="macos-no-drag h-[30px] w-full rounded-[8px] bg-[rgba(0,0,0,0.05)] pl-8 pr-7 text-[13px] text-fg outline-none transition-shadow placeholder:text-fg-3 focus:bg-raised focus:shadow-[0_0_0_3px_var(--accent-soft),0_0_0_1px_color-mix(in_srgb,var(--accent)_45%,transparent)] dark:bg-white/7 dark:focus:bg-white/8"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear search"
-              className="absolute right-2 rounded-full p-0.5 text-fg-3 transition-colors duration-150 hover:text-fg active:scale-[0.97]"
+              className="absolute right-2 rounded-full p-0.5 text-fg-3 transition-[color,scale] duration-150 ease-[var(--ease-out)] hover:text-fg active:scale-[0.97]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -161,7 +162,7 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
           </div>
         ) : (
           rows.length === 0 ? (
-            <div className="px-4 py-8 text-center text-[12.5px] text-fg-3">No chats yet</div>
+            loaded && <div className="px-4 py-8 text-center text-[12.5px] text-fg-3">No chats yet</div>
           ) : (
           <Virtuoso
             style={{ height: "100%" }}
@@ -177,10 +178,10 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                       data-testid={`sidebar-group-${row.key}`}
                       aria-expanded={!row.collapsed}
                       onClick={() => toggleGroup(row.key)}
+                      title={row.collapsed ? `${row.count} ${row.count === 1 ? "chat" : "chats"}` : undefined}
                       className="group/h flex h-6 w-full cursor-default items-center gap-1 rounded-[6px] px-2.5 text-left text-[11.5px] font-semibold text-fg-3 hover:text-fg-2"
                     >
                       <span className="truncate">{row.label}</span>
-                      {row.collapsed && <span className="tabular font-normal">{row.count}</span>}
                       <ChevronRight
                         className={cn(
                           "ml-auto h-3 w-3 shrink-0 opacity-0 transition-transform duration-150 group-hover/h:opacity-100",
@@ -210,7 +211,7 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                     data-testid={`sidebar-conv-${conv.id}`}
                     data-active={isActive || undefined}
                     className={cn(
-                      "group relative flex h-[30px] items-center rounded-[7px] text-[13px] transition-colors duration-100 data-[popup-open]:bg-hover",
+                      "group relative flex h-[30px] items-center rounded-[7px] text-[13px] data-[popup-open]:bg-hover",
                       isActive ? "bg-pressed text-fg" : "text-fg/85 hover:bg-hover",
                     )}
                   >
@@ -242,6 +243,11 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                       <>
                         <button
                           type="button"
+                          // Selects as the mouse goes down, as Mail's and Finder's sidebars do; a
+                          // Control-click is the context menu. Click covers the keyboard.
+                          onPointerDown={(e) => {
+                            if (e.button === 0 && !e.ctrlKey) selectConversation(conv.id);
+                          }}
                           onClick={() => selectConversation(conv.id)}
                           className="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 pl-2.5 pr-2 text-left group-hover:pr-8"
                         >
@@ -249,7 +255,8 @@ export function Sidebar({ onOpenSettings }: SidebarProps) {
                             <ModelIcon
                               modelId={conv.model.model}
                               providerKind={providerKind(conv.model.provider)}
-                              className={cn("h-3.5 w-3.5", !isActive && "opacity-70")}
+                              mono
+                              className={cn("h-3.5 w-3.5", isActive ? "text-fg-2" : "text-fg-3")}
                             />
                           ) : (
                             <span className="h-3.5 w-3.5 shrink-0" />

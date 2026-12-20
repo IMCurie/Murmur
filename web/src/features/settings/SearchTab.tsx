@@ -14,7 +14,6 @@ import {
   rowInputClass,
   rowSelectClass,
   SettingsHeader,
-  StatusText,
 } from "../../ui/Settings";
 
 const SEARCH_BACKENDS = [
@@ -95,7 +94,6 @@ export function SearchTab() {
               data-testid={`search-backend-${b.id}`}
               title={b.label}
               tags={backend === b.id && <Badge tone="accent">In use</Badge>}
-              detail={configured && <StatusText tone="success">Key saved</StatusText>}
             >
               <input
                 type="password"

@@ -509,10 +509,11 @@ func TestMessageTreeThreeWayBranchingAndSwitching(t *testing.T) {
 			domain.SourceURLPart{SourceID: "src-1", URL: "https://example.com", Title: "Example"},
 			domain.TextPart{Text: "Final polished reply"},
 		},
-		Model:     &domain.ModelRef{Provider: "openai", Model: "gpt-5"},
-		Usage:     &domain.Usage{InputTokens: 120, OutputTokens: 45},
-		Status:    domain.StatusComplete,
-		ErrorText: "",
+		Model:      &domain.ModelRef{Provider: "openai", Model: "gpt-5"},
+		Usage:      &domain.Usage{InputTokens: 120, OutputTokens: 45},
+		Status:     domain.StatusComplete,
+		ErrorText:  "",
+		DurationMs: 145_000,
 	}
 	if err := s.UpdateMessage(ctx, updatedMsg); err != nil {
 		t.Fatalf("UpdateMessage: %v", err)
@@ -527,6 +528,16 @@ func TestMessageTreeThreeWayBranchingAndSwitching(t *testing.T) {
 	}
 	if fetched.Usage == nil || fetched.Usage.InputTokens != 120 || fetched.Usage.OutputTokens != 45 {
 		t.Fatalf("Usage = %+v, want {120, 45}", fetched.Usage)
+	}
+	if fetched.DurationMs != 145_000 {
+		t.Fatalf("DurationMs = %d, want 145000", fetched.DurationMs)
+	}
+	branch, err := s.GetBranch(ctx, fetched.ConversationID, a2b)
+	if err != nil {
+		t.Fatalf("GetBranch(a2b): %v", err)
+	}
+	if got := branch[len(branch)-1].DurationMs; got != 145_000 {
+		t.Fatalf("branch leaf DurationMs = %d, want 145000", got)
 	}
 	if len(fetched.Parts) != 4 {
 		t.Fatalf("len(Parts) = %d, want 4", len(fetched.Parts))

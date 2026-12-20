@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
 
@@ -27,6 +27,8 @@ export function ActivityRow({
   tone?: "default" | "danger";
 }) {
   const expandable = Boolean(children && onToggle);
+  // Reduce Motion: fade in at full height rather than sliding the rest of the reply down.
+  const closed = useReducedMotion() ? { opacity: 0 } : { height: 0, opacity: 0 };
   return (
     <div data-testid={testId} data-activity-row className="my-1.5 first:mt-0">
       <button
@@ -55,9 +57,9 @@ export function ActivityRow({
       <AnimatePresence initial={false}>
         {expandable && expanded && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
+            initial={closed}
             animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            exit={closed}
             transition={{ type: "spring", bounce: 0, duration: 0.26 }}
             className="overflow-hidden"
           >

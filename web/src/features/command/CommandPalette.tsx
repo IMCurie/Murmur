@@ -36,7 +36,7 @@ const SETTINGS: Array<[SettingsTab, string]> = [
 const groupClass =
   "[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[11.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3";
 const itemClass =
-  "flex min-h-9 cursor-default select-none items-center gap-3 rounded-[9px] px-2.5 py-1.5 text-[13.5px] text-fg data-[selected=true]:bg-accent data-[selected=true]:text-white [&[data-selected=true]_*]:!text-white";
+  "flex min-h-9 cursor-default select-none items-center gap-3 rounded-[9px] px-2.5 py-1.5 text-[13.5px] text-fg data-[selected=true]:bg-pressed";
 
 const stripMarks = (s: string) => s.replace(/<\/?mark>/g, "");
 
@@ -101,6 +101,9 @@ export function CommandPalette({ onOpenSettings }: { onOpenSettings: (tab?: Sett
   };
 
   const models = providers.flatMap((p) => (modelsByProvider[p.id] ?? []).filter((m) => m.enabled).map((m) => ({ m, p })));
+  // The provider is named only where two providers serve a model of the same name.
+  const sameName = new Map<string, number>();
+  for (const { m } of models) sameName.set(modelLabel(m), (sameName.get(modelLabel(m)) ?? 0) + 1);
   const chats = [...pinned, ...conversations].slice(0, 30);
   const activePinned = pinned.some((c) => c.id === activeId);
 
@@ -113,11 +116,12 @@ export function CommandPalette({ onOpenSettings }: { onOpenSettings: (tab?: Sett
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/15 transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 dark:bg-black/45" />
+        {/* Opened from the keyboard many times a day, so it appears and goes at once, as Spotlight does. */}
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/15 dark:bg-black/45" />
         <Dialog.Popup
           data-testid="command-palette"
           aria-label="Command palette"
-          className="fixed left-1/2 top-[16vh] z-50 w-[min(92vw,600px)] -translate-x-1/2 overflow-hidden rounded-[16px] bg-raised shadow-popover outline-none transition-[opacity,transform] duration-150 ease-[var(--ease-out)] data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 dark:bg-[#2a2a29]"
+          className="fixed left-1/2 top-[16vh] z-50 w-[min(92vw,600px)] -translate-x-1/2 overflow-hidden rounded-[16px] bg-raised shadow-popover outline-none dark:bg-[#2f2f2f]"
         >
           <Command label="Command Palette" loop filter={termFilter}>
             <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
@@ -199,7 +203,7 @@ export function CommandPalette({ onOpenSettings }: { onOpenSettings: (tab?: Sett
                       onSelect={run(() => setSelectedModel(m.ref))}
                     >
                       {modelLabel(m)}
-                      <span className="ml-2 text-[11.5px] text-fg-3">{p.name}</span>
+                      {(sameName.get(modelLabel(m)) ?? 0) > 1 && <span className="ml-2 text-[11.5px] text-fg-3">{p.name}</span>}
                     </Item>
                   ))}
                 </Command.Group>

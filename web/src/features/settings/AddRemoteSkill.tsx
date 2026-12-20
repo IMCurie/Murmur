@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronLeft, Download, Loader2 } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
@@ -9,7 +9,7 @@ import { Button } from "../../ui/Button";
 import { SearchField } from "../../ui/Controls";
 import { ModalDialog } from "../../ui/Dialog";
 import { GitHubIcon } from "../../ui/ProviderIcon";
-import { compactNumber, count } from "../../ui/format";
+import { count } from "../../ui/format";
 import { codeInputProps, Field, formInputClass } from "../../ui/Settings";
 import { defaultSelection, installable, looksLikeSource, shortCommit, skillsShSource } from "./skillRemote";
 
@@ -143,14 +143,11 @@ function BrowseStep({ busy, onPick, onGithub }: { busy: string | null; onPick: (
               const source = skillsShSource(r);
               return (
                 <li key={r.id} className="flex items-center gap-3 px-3 py-2" data-testid={`skills-result-${r.name}`}>
-                  <div className="min-w-0 flex-1" title={`${r.name}\n${r.source}`}>
-                    <div className="truncate text-[13px] font-medium text-fg">{r.name}</div>
-                    <div className="truncate font-mono text-[11.5px] text-fg-3">{r.source}</div>
+                  {/* Many repositories publish a skill of the same name, so its repository stays on the line. */}
+                  <div className="flex min-w-0 flex-1 items-baseline gap-2" title={`${r.name}\n${r.source}\n${r.installs.toLocaleString()} installs`}>
+                    <span className="min-w-0 truncate text-[13px] font-medium text-fg">{r.name}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-fg-3">{r.source}</span>
                   </div>
-                  <span className="tabular shrink-0 text-[11.5px] text-fg-3" title={`${r.installs.toLocaleString()} installs`}>
-                    <Download className="mr-1 inline h-3 w-3 align-[-1px]" />
-                    {compactNumber(r.installs)}
-                  </span>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -207,7 +204,6 @@ function GithubStep({
       <Field
         label="Repository"
         error={error ?? undefined}
-        hint="owner/repo, owner/repo@skill, or a github.com link to a folder. Public repositories only."
       >
         <input
           data-testid="skills-github-input"
@@ -270,7 +266,7 @@ function PreviewStep({ preview, onBack, onDone }: { preview: RemotePreview; onBa
         <button
           type="button"
           onClick={() => window.open(preview.url, "_blank")}
-          className="ml-auto inline-flex shrink-0 cursor-default items-center gap-0.5 text-accent hover:underline"
+          className="ml-auto inline-flex shrink-0 cursor-default items-center gap-0.5 text-accent-text hover:underline"
         >
           View on GitHub
           <ArrowUpRight className="h-3 w-3" />
@@ -301,14 +297,12 @@ function PreviewStep({ preview, onBack, onDone }: { preview: RemotePreview; onBa
                   <span className="truncate text-[13px] font-medium text-fg">{name}</span>
                   {c.installed && <Badge tone="neutral">Installed</Badge>}
                   {c.preview.hasScripts && <Badge tone="warning">Scripts</Badge>}
-                  {!c.error && <span className="ml-auto shrink-0 text-[11.5px] text-fg-3">{count(c.preview.files.length + 1, "file", "files")}</span>}
                 </div>
                 {c.error ? (
                   <div className="text-[11.5px] text-danger wrap-anywhere">{c.error}</div>
                 ) : (
                   <div className="line-clamp-2 text-[12px] text-fg-2">{c.preview.skill.description}</div>
                 )}
-                {c.relPath && <div className="truncate font-mono text-[11px] text-fg-3">{c.relPath}</div>}
               </div>
             </label>
           );

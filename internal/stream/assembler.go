@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/IMCurie/ai-chatbot/internal/domain"
 )
@@ -330,6 +331,17 @@ func (a *Assembler) Apply(c Chunk) error {
 		tp := a.parts[idx].(domain.ToolPart)
 		tp.State = domain.ToolOutputDenied
 		a.parts[idx] = tp
+		return nil
+
+	case DataThoughtChunk:
+		part := domain.ThoughtPart{ID: v.ID, Index: v.Data.Index, DurationMs: v.Data.DurationMs, Lines: slices.Clone(v.Data.Lines), Starts: slices.Clone(v.Data.Starts)}
+		for i, existing := range a.parts {
+			if tp, ok := existing.(domain.ThoughtPart); ok && tp.ID == v.ID {
+				a.parts[i] = part
+				return nil
+			}
+		}
+		a.parts = append(a.parts, part)
 		return nil
 
 	case DataArtifactChunk:

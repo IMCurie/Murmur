@@ -237,6 +237,43 @@ func (s *Store) ListModels(ctx context.Context, providerID domain.ProviderID) ([
 	return items, nil
 }
 
+// MarkModelReasoning records that a model thinks, having seen it do so. It
+// reports whether that is news; a model the store does not know is ignored.
+func (s *Store) MarkModelReasoning(ctx context.Context, ref domain.ModelRef) (bool, error) {
+	if err := ref.Provider.Validate(); err != nil {
+		return false, fmt.Errorf("%w: %v", ErrInvalidInput, err)
+	}
+	changed := false
+	err := s.withWriteTx(ctx, func(tx *sql.Tx) error {
+		var capsRaw string
+		err := tx.QueryRowContext(ctx, `SELECT caps FROM models WHERE provider_id = ? AND model = ?`, string(ref.Provider), ref.Model).Scan(&capsRaw)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: read model caps: %w", err)
+		}
+		var caps domain.ModelCaps
+		if err := json.Unmarshal([]byte(capsRaw), &caps); err != nil {
+			return fmt.Errorf("store: decode model caps: %w", err)
+		}
+		if caps.Reasoning {
+			return nil
+		}
+		caps.Reasoning = true
+		raw, err := json.Marshal(caps)
+		if err != nil {
+			return fmt.Errorf("store: marshal model caps: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE models SET caps = ? WHERE provider_id = ? AND model = ?`, string(raw), string(ref.Provider), ref.Model); err != nil {
+			return fmt.Errorf("store: mark model reasoning: %w", err)
+		}
+		changed = true
+		return nil
+	})
+	return changed, err
+}
+
 func (s *Store) SetModelEnabled(ctx context.Context, ref domain.ModelRef, enabled bool) error {
 	if err := ref.Provider.Validate(); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidInput, err)

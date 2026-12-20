@@ -46,10 +46,14 @@ export function SettingsView({ onBack }: SettingsViewProps) {
                 key={tab.id}
                 type="button"
                 data-testid={`settings-tab-${tab.id}`}
+                // Selects as the mouse goes down, as a source list does; click covers the keyboard.
+                onPointerDown={(e) => {
+                  if (e.button === 0 && !e.ctrlKey) setSettingsTab(tab.id);
+                }}
                 onClick={() => setSettingsTab(tab.id)}
                 className={cn(
-                  "flex h-[30px] w-full cursor-default items-center gap-2.5 rounded-[7px] px-2.5 text-left text-[13px] transition-colors duration-100",
-                  active ? "bg-accent text-white" : "text-fg hover:bg-hover",
+                  "flex h-[30px] w-full cursor-default items-center gap-2.5 rounded-[7px] px-2.5 text-left text-[13px]",
+                  active ? "bg-pressed font-medium text-fg" : "text-fg hover:bg-hover",
                 )}
               >
                 <Icon className="h-[15px] w-[15px] shrink-0" />
@@ -60,7 +64,7 @@ export function SettingsView({ onBack }: SettingsViewProps) {
         </nav>
       </aside>
 
-      <main className="my-1.5 mr-1.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-elevated shadow-panel">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden border-l border-line bg-main">
         <div className="macos-drag h-[40px] shrink-0" />
         <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-4">
           <div className="settings-page mx-auto max-w-[660px]">

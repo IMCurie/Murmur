@@ -18,7 +18,7 @@ export function ModalDialog({ open, onOpenChange, title, children, className }: 
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 ease-[var(--ease-out)] data-[ending-style]:duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 dark:bg-black/45" />
         <BaseDialog.Popup
           className={cn(
-            "fixed left-1/2 top-1/2 z-50 w-[min(92vw,540px)] -translate-x-1/2 -translate-y-1/2 rounded-[14px] bg-raised p-5 shadow-popover transition-[opacity,transform] duration-200 ease-[var(--ease-out)] focus:outline-none data-[ending-style]:duration-150 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0",
+            "fixed left-1/2 top-1/2 z-50 w-[min(92vw,540px)] -translate-x-1/2 -translate-y-1/2 rounded-[14px] bg-raised p-5 shadow-popover transition-[opacity,scale] duration-200 ease-[var(--ease-out)] focus:outline-none data-[ending-style]:duration-150 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0",
             className,
           )}
         >

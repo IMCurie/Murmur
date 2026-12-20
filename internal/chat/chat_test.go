@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -1669,6 +1670,9 @@ func TestMCPToolWrappingApprovalAndTruncation(t *testing.T) {
 	if sys := checker.Requests()[0].System; !strings.Contains(sys, "Answer in haiku.") {
 		t.Fatalf("first message should run with the new chat's instructions, system = %q", sys)
 	}
+	if sys := checker.Requests()[0].System; !strings.Contains(sys, "LaTeX between dollar signs") {
+		t.Fatalf("every run should say how to write math, system = %q", sys)
+	}
 	if n := len(checker.Requests()); n != 1 {
 		t.Fatalf("temporary chat made %d model requests, want 1 (no title)", n)
 	}
@@ -1761,5 +1765,294 @@ func TestStopAllDuringCompletionDrainsTitleAndConcurrentCalls(t *testing.T) {
 				t.Fatalf("OnConversationChanged fired after StopAll returned")
 			}
 		})
+	}
+}
+
+func TestThinkingIsTimedAndSummedUpForDisplay(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	var summaries atomic.Int32
+	var summaryReq atomic.Value
+	// Code points, not bytes, mark where each line's reasoning begins.
+	first := "先看仓库：" + strings.Repeat("Let me read the repository first. ", 14)
+	reasoning := func(emit func(stream.Chunk) error) {
+		_ = emit(stream.ReasoningStartChunk{ID: "r"})
+		_ = emit(stream.ReasoningDeltaChunk{ID: "r", Delta: first})
+		time.Sleep(30 * time.Millisecond)
+		_ = emit(stream.ReasoningDeltaChunk{ID: "r", Delta: strings.Repeat("Then lay out the page. ", 8)})
+		_ = emit(stream.ReasoningEndChunk{ID: "r"})
+	}
+	newMgr := func() *chat.RunManager {
+		return env.newManager(chat.Config{
+			AdapterFactory: func(domain.ProviderConfig, string) (provider.Adapter, error) {
+				step := func(_ context.Context, req provider.StepRequest, emit func(stream.Chunk) error) (provider.StepResult, error) {
+					if strings.Contains(req.System, "progress notes") {
+						summaryReq.Store(req)
+						n := summaries.Add(1)
+						_ = emitText(emit, "s", []string{`"Reading the repository."`, "Planning the page"}[min(int(n), 2)-1])
+						return provider.StepResult{Finish: provider.FinishStop}, nil
+					}
+					if strings.Contains(req.System, "title") {
+						return provider.StepResult{Finish: provider.FinishStop}, nil
+					}
+					reasoning(emit)
+					_ = emitText(emit, "reply", "Here it is.")
+					return provider.StepResult{Finish: provider.FinishStop}, nil
+				}
+				// The summarizer keeps its adapter, so it answers more than one step.
+				return newScriptedAdapter(step, step, step, step), nil
+			},
+		})
+	}
+	thoughtOf := func(id domain.MessageID) domain.ThoughtPart {
+		t.Helper()
+		msg, err := env.store.GetMessage(ctx, id)
+		if err != nil {
+			t.Fatalf("get message: %v", err)
+		}
+		var found []domain.ThoughtPart
+		for _, p := range msg.Parts {
+			if tp, ok := p.(domain.ThoughtPart); ok {
+				found = append(found, tp)
+			}
+		}
+		if len(found) != 1 {
+			t.Fatalf("want one thought part, got %d in %#v", len(found), msg.Parts)
+		}
+		return found[0]
+	}
+
+	run, err := newMgr().Start(ctx, chat.StartRequest{
+		ConversationID: domain.NewConversationID(),
+		Trigger:        chat.TriggerSubmit,
+		UserMessage:    &chat.UserInput{ID: domain.NewMessageID(), Text: "给这个仓库做个落地页"},
+		Model:          env.model,
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	<-run.Done()
+
+	got := thoughtOf(run.MessageID())
+	if got.Index != 0 || got.ID != "thought-0" {
+		t.Fatalf("thought should belong to the first reasoning part: %+v", got)
+	}
+	if got.DurationMs < 30 {
+		t.Fatalf("thought should be timed, got %dms", got.DurationMs)
+	}
+	if !slices.Equal(got.Lines, []string{"Reading the repository", "Planning the page"}) {
+		t.Fatalf("want a cleaned line per stretch of thinking, got %q", got.Lines)
+	}
+	if want := []int{0, utf8.RuneCountInString(first)}; !slices.Equal(got.Starts, want) {
+		t.Fatalf("each line should know where its reasoning begins: got %v, want %v", got.Starts, want)
+	}
+	req := summaryReq.Load().(provider.StepRequest)
+	if prompt := req.History[0].Parts[0].(domain.TextPart).Text; !strings.Contains(prompt, "Request: 给这个仓库做个落地页") || !strings.Contains(prompt, "Previous note: Reading the repository") {
+		t.Fatalf("summary prompt should carry the request and the previous note: %q", prompt)
+	}
+
+	settings := domain.DefaultAppSettings()
+	settings.SummarizeThinking = false
+	if err := env.store.SaveAppSettings(ctx, settings); err != nil {
+		t.Fatalf("save settings: %v", err)
+	}
+	summaries.Store(0)
+	run2, err := newMgr().Start(ctx, chat.StartRequest{
+		ConversationID: domain.NewConversationID(),
+		Trigger:        chat.TriggerSubmit,
+		UserMessage:    &chat.UserInput{ID: domain.NewMessageID(), Text: "Again"},
+		Model:          env.model,
+	})
+	if err != nil {
+		t.Fatalf("start run2: %v", err)
+	}
+	<-run2.Done()
+	if got := thoughtOf(run2.MessageID()); len(got.Lines) != 0 || got.DurationMs < 30 {
+		t.Fatalf("with summaries off a thought is only timed: %+v", got)
+	}
+	if n := summaries.Load(); n != 0 {
+		t.Fatalf("with summaries off no summary is asked for, got %d", n)
+	}
+}
+
+func TestAModelSeenThinkingIsMarkedAsOneThatThinks(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	plain := domain.ModelRef{Provider: env.provider.ID, Model: "deepseek-flash"}
+	if err := env.store.UpsertModels(ctx, env.provider.ID, []domain.ModelInfo{
+		{Ref: plain, DisplayName: "deepseek-flash", Caps: domain.ModelCaps{Tools: true}, Enabled: true},
+	}); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	settings := domain.DefaultAppSettings()
+	settings.SummarizeThinking = false
+	if err := env.store.SaveAppSettings(ctx, settings); err != nil {
+		t.Fatalf("save settings: %v", err)
+	}
+
+	changed := make(chan domain.ProviderID, 4)
+	thinks := true
+	mgr := env.newManager(chat.Config{
+		AdapterFactory: func(domain.ProviderConfig, string) (provider.Adapter, error) {
+			return newScriptedAdapter(func(_ context.Context, req provider.StepRequest, emit func(stream.Chunk) error) (provider.StepResult, error) {
+				if strings.Contains(req.System, "title") {
+					return provider.StepResult{Finish: provider.FinishStop}, nil
+				}
+				if thinks {
+					_ = emit(stream.ReasoningStartChunk{ID: "r"})
+					_ = emit(stream.ReasoningDeltaChunk{ID: "r", Delta: "Hmm."})
+					_ = emit(stream.ReasoningEndChunk{ID: "r"})
+				}
+				_ = emitText(emit, "t", "Hi")
+				return provider.StepResult{Finish: provider.FinishStop}, nil
+			}), nil
+		},
+		OnModelsChanged: func(id domain.ProviderID) { changed <- id },
+	})
+	reasons := func(ref domain.ModelRef) bool {
+		models, err := env.store.ListModels(ctx, ref.Provider)
+		if err != nil {
+			t.Fatalf("list models: %v", err)
+		}
+		for _, m := range models {
+			if m.Ref == ref {
+				return m.Caps.Reasoning
+			}
+		}
+		t.Fatalf("model %v not found", ref)
+		return false
+	}
+	start := func(model domain.ModelRef) {
+		t.Helper()
+		run, err := mgr.Start(ctx, chat.StartRequest{
+			ConversationID: domain.NewConversationID(),
+			Trigger:        chat.TriggerSubmit,
+			UserMessage:    &chat.UserInput{ID: domain.NewMessageID(), Text: "Hi"},
+			Model:          model,
+		})
+		if err != nil {
+			t.Fatalf("start: %v", err)
+		}
+		<-run.Done()
+	}
+
+	thinks = false
+	start(plain)
+	if reasons(plain) || len(changed) != 0 {
+		t.Fatalf("a reply without thinking teaches nothing")
+	}
+	thinks = true
+	start(plain)
+	if !reasons(plain) {
+		t.Fatalf("a model seen thinking should be marked as one that thinks")
+	}
+	select {
+	case id := <-changed:
+		if id != env.provider.ID {
+			t.Fatalf("models changed for %q, want %q", id, env.provider.ID)
+		}
+	default:
+		t.Fatalf("the app should be told the provider's models changed")
+	}
+	start(plain)
+	if len(changed) != 0 {
+		t.Fatalf("a model already known to think is not news")
+	}
+}
+
+// A step can call a tool that needs leave beside one that does not. The client
+// continues only when every call of the step has an answer or a decision, so
+// the free one runs before the pause, and is not run again after it.
+func TestAStepPausedForApprovalStillRunsItsOtherCalls(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	var sawBoth atomic.Bool
+	adapter := newScriptedAdapter(
+		func(_ context.Context, _ provider.StepRequest, emit func(stream.Chunk) error) (provider.StepResult, error) {
+			_ = emit(stream.ToolInputAvailableChunk{
+				ToolCallID: "art",
+				ToolName:   tools.NameCreateArtifact,
+				Input:      json.RawMessage(`{"id":"notes","title":"Notes","kind":"markdown","content":"# Notes"}`),
+			})
+			_ = emit(stream.ToolInputAvailableChunk{
+				ToolCallID: "cmd",
+				ToolName:   tools.NameRunCommand,
+				Input:      json.RawMessage(`{"command":"echo hi"}`),
+			})
+			return provider.StepResult{Finish: provider.FinishToolCalls}, nil
+		},
+		func(_ context.Context, req provider.StepRequest, emit func(stream.Chunk) error) (provider.StepResult, error) {
+			done := 0
+			for _, p := range req.History[len(req.History)-1].Parts {
+				if tp, ok := p.(domain.ToolPart); ok && tp.State == domain.ToolOutputAvailable {
+					done++
+				}
+			}
+			sawBoth.Store(done == 2)
+			_ = emitText(emit, "end", "Done.")
+			return provider.StepResult{Finish: provider.FinishStop}, nil
+		},
+	)
+	mgr := env.newManager(chat.Config{
+		AdapterFactory: func(domain.ProviderConfig, string) (provider.Adapter, error) { return adapter, nil },
+	})
+
+	convID := domain.NewConversationID()
+	run1, err := mgr.Start(ctx, chat.StartRequest{
+		ConversationID: convID,
+		Trigger:        chat.TriggerSubmit,
+		UserMessage:    &chat.UserInput{ID: domain.NewMessageID(), Text: "Write notes and run a command"},
+		Model:          env.model,
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	<-run1.Done()
+
+	paused, err := env.store.GetMessage(ctx, run1.MessageID())
+	if err != nil {
+		t.Fatalf("get message: %v", err)
+	}
+	if paused.Status != domain.StatusAwaitingApproval {
+		t.Fatalf("want a pause for the command, got %q", paused.Status)
+	}
+	var approvalID string
+	for _, p := range paused.Parts {
+		tp, ok := p.(domain.ToolPart)
+		if !ok {
+			continue
+		}
+		switch tp.ToolCallID {
+		case "art":
+			if tp.State != domain.ToolOutputAvailable {
+				t.Fatalf("the artifact needs no leave, so it should be written before the pause, got %q", tp.State)
+			}
+		case "cmd":
+			if tp.State != domain.ToolApprovalRequested || tp.Approval == nil {
+				t.Fatalf("the command should wait for leave, got %q", tp.State)
+			}
+			approvalID = tp.Approval.ID
+		}
+	}
+
+	run2, err := mgr.Start(ctx, chat.StartRequest{
+		ConversationID: convID,
+		Trigger:        chat.TriggerContinue,
+		Approvals:      []chat.ApprovalReply{{ApprovalID: approvalID, Approved: true}},
+		Model:          env.model,
+	})
+	if err != nil {
+		t.Fatalf("continue: %v", err)
+	}
+	<-run2.Done()
+
+	if !sawBoth.Load() {
+		t.Fatalf("the next step should see both calls answered")
+	}
+	// Written twice, the second would have taken the next free id.
+	if _, _, err := env.store.GetArtifact(ctx, "notes-2", 0); err == nil {
+		t.Fatalf("the artifact should be written once")
 	}
 }

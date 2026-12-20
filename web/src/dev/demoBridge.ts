@@ -93,6 +93,36 @@ function syncDetail(): ConversationDetail {
         text: "The user wants convergence guarantees. The cleanest framing is a server-ordered operation log. I should compare it with CRDTs and LWW, show the op type, and check how the existing notes schema looks before recommending field-level patches.",
         state: "done",
       },
+      { type: "text", text: "Let me see how local-first apps keep replicas in agreement before I recommend anything.", state: "done" },
+      {
+        type: "tool-web_search",
+        toolCallId: "t-search",
+        state: "output-available",
+        input: { query: "local-first sync convergence" },
+        output: {
+          query: "local-first sync convergence",
+          results: [
+            { title: "Local-first software", url: "https://www.inkandswitch.com/local-first/", snippet: "" },
+            { title: "How Figma's multiplayer technology works", url: "https://www.figma.com/blog/how-figmas-multiplayer-technology-works/", snippet: "" },
+            { title: "A comprehensive study of CRDTs", url: "https://hal.inria.fr/inria-00555588", snippet: "" },
+          ],
+        },
+      },
+      {
+        type: "tool-web_fetch",
+        toolCallId: "t-fetch1",
+        state: "output-available",
+        input: { url: "https://www.inkandswitch.com/local-first/" },
+        output: { url: "https://www.inkandswitch.com/local-first/", title: "Local-first software", content: "…" },
+      },
+      {
+        type: "tool-web_fetch",
+        toolCallId: "t-fetch2",
+        state: "output-available",
+        input: { url: "https://www.figma.com/blog/how-figmas-multiplayer-technology-works/" },
+        output: { url: "https://www.figma.com/blog/how-figmas-multiplayer-technology-works/", title: "How Figma's multiplayer technology works", content: "…" },
+      },
+      { type: "text", text: "Both land on an ordered log that every client replays. Next, your schema, to see whether patches can be per field.", state: "done" },
       { type: "source-url", sourceId: "s1", url: "https://www.inkandswitch.com/local-first/", title: "Local-first software — Ink & Switch" },
       { type: "source-url", sourceId: "s2", url: "https://www.figma.com/blog/how-figmas-multiplayer-technology-works/", title: "How Figma's multiplayer technology works" },
       {
@@ -119,6 +149,7 @@ function syncDetail(): ConversationDetail {
     usage: { inputTokens: 18432, outputTokens: 1204 },
     status: "complete",
     createdAt: ago(4),
+    durationMs: 145_000,
   };
   return {
     conversation: conv("c-sync", "m-a1"),
@@ -198,7 +229,7 @@ function docxDetail(): ConversationDetail {
             type: "tool-run_command",
             toolCallId: "t-cmd",
             state: "output-available",
-            input: { command: "python3 ~/.agents/skills/docx/scripts/build.py inputs/q3.csv --out q3-report.docx" },
+            input: { description: "Build the Q3 report from the spreadsheet", command: "python3 ~/.agents/skills/docx/scripts/build.py inputs/q3.csv --out q3-report.docx" },
             output: {
               stdout: "Parsed 4 sheets, 212 rows\nRendered 3 charts\nWrote q3-report.docx (48.2 KB)",
               exitCode: 0,
@@ -456,12 +487,20 @@ async function streamArtifactReply(req: SendRequest, out: BridgeChannel<unknown>
   const thought = fixing
     ? "The preview calls renderStats, which is never defined. Replace that call with a one-line edit."
     : "Planning a dark hero with a feature grid. Keep it one self-contained file: inline CSS, system fonts, no CDN.";
-  for (const w of thought.split(/(?<= )/)) {
+  const notes = fixing ? ["正在定位预览报错的原因", "正在准备最小的修复"] : ["正在规划落地页的结构", "正在确定单文件的写法"];
+  const started = Date.now();
+  const words = thought.split(/(?<= )/);
+  for (const [i, w] of words.entries()) {
     if (out.closed) return;
     push({ type: "reasoning-delta", id: "r1", delta: w });
+    // The app's notes on the thought arrive while it streams, as the backend sends them.
+    if (i === 4) push({ type: "data-thought", id: "thought-0", data: { index: 0, lines: notes.slice(0, 1), starts: [0] } });
     await sleep(35);
   }
   push({ type: "reasoning-end", id: "r1" });
+  // Each note sums up one sentence of the thought: where each one begins.
+  const starts = [0, thought.indexOf(". ") + 2];
+  push({ type: "data-thought", id: "thought-0", data: { index: 0, durationMs: Date.now() - started, lines: notes, starts } });
   say("t1", fixing ? "预览报错是因为调用了一个没定义的函数，我来修掉。" : "我来做一个完整的 landing page。");
 
   const toolName = fixing ? "update_artifact" : "create_artifact";
@@ -499,12 +538,44 @@ async function streamReply(req: SendRequest, out: BridgeChannel<unknown>) {
   push({ type: "start", messageId: `m-${Math.random().toString(36).slice(2)}` });
   push({ type: "start-step" });
   push({ type: "reasoning-start", id: "r" });
-  for (const w of "Three usual suspects: identity, body cost, image decoding. Lead with how to confirm.".split(" ")) {
+  // The thought's stage notes, as the summarizer would send them while it streams.
+  const notes = ["Weighing why a list stutters", "Choosing what to check first"];
+  const reasoning = "Three usual suspects: identity, body cost, image decoding. Lead with how to confirm.".split(" ");
+  for (const [i, w] of reasoning.entries()) {
     if (out.closed) return;
     push({ type: "reasoning-delta", id: "r", delta: `${w} ` });
-    await sleep(60);
+    if (i === 2 || i === 8) push({ type: "data-thought", id: "thought-0", data: { index: 0, lines: notes.slice(0, i === 2 ? 1 : 2) } });
+    await sleep(160);
   }
   push({ type: "reasoning-end", id: "r" });
+  const say = async (id: string, text: string) => {
+    push({ type: "text-start", id });
+    for (const w of text.split(/(?<= )/)) {
+      push({ type: "text-delta", id, delta: w });
+      await sleep(40);
+    }
+    push({ type: "text-end", id });
+  };
+  // A search and the pages it led to, slow enough to watch the work line follow along.
+  const query = "SwiftUI List scrolling performance";
+  push({ type: "tool-input-available", toolCallId: "d-s", toolName: "web_search", input: { query } });
+  await sleep(1200);
+  push({
+    type: "tool-output-available",
+    toolCallId: "d-s",
+    output: { query, results: [{ title: "Demystify SwiftUI performance", url: "https://developer.apple.com/videos/play/wwdc2023/10160/" }] },
+  });
+  const reads = [
+    ["d-f1", "https://developer.apple.com/videos/play/wwdc2023/10160/", "Apple's talk covers this directly. Reading it first."],
+    ["d-f2", "https://www.swiftbysundell.com/articles/swiftui-list-performance/", "That settles identity. Now the image side."],
+  ] as const;
+  for (const [id, url, note] of reads) {
+    if (out.closed) return;
+    await say(`n-${id}`, note);
+    push({ type: "tool-input-available", toolCallId: id, toolName: "web_fetch", input: { url } });
+    await sleep(1500);
+    push({ type: "tool-output-available", toolCallId: id, output: { url, title: url, content: "…" } });
+  }
   push({ type: "text-start", id: "t" });
   const words = STREAM_TEXT.split(/(?<= )/);
   for (const w of words) {
@@ -678,7 +749,7 @@ export function createDemoBridge(): ChatbotBridge {
     workspace: { openFile: async () => {}, revealFile: async () => {} },
     settings: {
       get: async () => ({
-        settings: { defaultModel: SONNET, maxSteps: 20, runCommandEnabled: true, allowedReadPaths: [], linkedSkillDirs: ["~/.agents/skills"] },
+        settings: { defaultModel: SONNET, maxSteps: 20, runCommandEnabled: true, summarizeThinking: true, allowedReadPaths: [], linkedSkillDirs: ["~/.agents/skills"] },
         searchKeyConfigured: { tavily: true, exa: false, brave: false },
       }),
       update: async (input) => ({ settings: input.settings, searchKeyConfigured: { tavily: true, exa: false, brave: false } }),
@@ -690,6 +761,7 @@ export function createDemoBridge(): ChatbotBridge {
       mcpStatus: () => () => {},
       modelsChanged: () => () => {},
       skillsChanged: () => () => {},
+      settingsChanged: () => () => {},
       updateAvailable: () => () => {},
       uiAction: () => () => {},
     },

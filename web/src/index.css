@@ -8,49 +8,61 @@
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 /*
- * One palette, warm neutrals. Every surface and text color the app uses is
- * defined here once; the shadcn-style names at the bottom of @theme exist
- * because Streamdown renders with them.
+ * One palette: neutral grays, and one accent spent on highlights and selected controls.
+ * Every surface and text color the app uses is defined here once; the shadcn-style names
+ * at the bottom of @theme exist because Streamdown renders with them.
+ *
+ * The grays have no hue, warm or cool, so any accent sits on them as well as any other.
+ * The window is white with a light gray sidebar, and graphite in dark mode.
+ *
+ * The accent is the user's to choose. ui/accent.ts draws the choice over the --accent-*
+ * values below, which are its default, amber; see there for what each one is for.
  */
 :root {
-  --mygo-accent: #0a7cff;
-  --accent: var(--mygo-accent);
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  --accent-softer: color-mix(in srgb, var(--accent) 7%, transparent);
+  --accent: #e3a42a;
+  --accent-fg: #201706;
+  --accent-text: #8a6319;
+  --accent-soft: rgba(227, 164, 42, 0.161);
+  --accent-softer: rgba(227, 164, 42, 0.083);
+  --accent-bubble: rgba(227, 164, 42, 0.204);
+  --accent-ring: rgba(227, 164, 42, 0.621);
+  --accent-knob: #ffffff;
+  --focus-ring: color-mix(in srgb, var(--accent-text) 45%, transparent);
 
-  --surface-window: #f4f3f0;
-  --surface-sidebar: rgba(237, 235, 230, 0.78);
-  --surface-main: #fdfdfc;
+  --surface-window: #f9f9f9;
+  --surface-sidebar: rgba(249, 249, 249, 0.84);
+  --surface-main: #ffffff;
   --surface-raised: #ffffff;
-  --surface-elevated: #f4f3f0;
-  --surface-sunken: #efeeea;
-  --surface-user-bubble: #f0efeb;
-  --surface-code: #f6f5f2;
-  --surface-hover: rgba(30, 26, 20, 0.045);
-  --surface-active: rgba(30, 26, 20, 0.075);
+  --surface-elevated: #f9f9f9;
+  --surface-sunken: #f3f3f3;
+  /* The user's own messages, and a sent one opened for editing, take the accent's tint. */
+  --surface-user-bubble: var(--accent-bubble);
+  --text-user-bubble: #0d0d0d;
+  --surface-code: #f9f9f9;
+  --surface-hover: rgba(0, 0, 0, 0.04);
+  --surface-active: rgba(0, 0, 0, 0.07);
 
-  --border-subtle: rgba(30, 26, 20, 0.075);
-  --border-strong: rgba(30, 26, 20, 0.13);
-  --border-hairline: rgba(30, 26, 20, 0.1);
+  --border-subtle: rgba(0, 0, 0, 0.07);
+  --border-strong: rgba(0, 0, 0, 0.12);
+  --border-hairline: rgba(0, 0, 0, 0.08);
 
-  --text-primary: #1f1e1c;
-  --text-secondary: #6d6a64;
-  --text-muted: #9b978f;
-  --text-faint: #b9b5ad;
+  --text-primary: #0d0d0d;
+  --text-secondary: #575757;
+  --text-muted: #6b6b6b;
+  --text-faint: #b4b4b4;
 
   --success: #1f9d55;
   --working: var(--accent);
-  --warning: #c27a12;
+  /* Rust, not amber, so a warning never reads as the accent. */
+  --warning: #b8541a;
   --danger: #d93a35;
 
-  --shadow-raised: 0 0 0 0.5px rgba(30, 26, 20, 0.08), 0 1px 2px rgba(30, 26, 20, 0.04),
-    0 6px 20px -6px rgba(30, 26, 20, 0.1);
-  --shadow-popover: 0 0 0 0.5px rgba(30, 26, 20, 0.1), 0 4px 12px rgba(30, 26, 20, 0.06),
-    0 18px 48px -12px rgba(30, 26, 20, 0.22);
-  --shadow-composer: 0 0 0 0.5px rgba(30, 26, 20, 0.09), 0 1px 1px rgba(30, 26, 20, 0.03),
-    0 10px 32px -10px rgba(30, 26, 20, 0.16);
-
-  --shadow-panel: 0 0 0 0.5px rgba(30, 26, 20, 0.1), 0 1px 2px rgba(30, 26, 20, 0.04), 0 2px 8px rgba(30, 26, 20, 0.03);
+  --shadow-raised: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04),
+    0 6px 20px -6px rgba(0, 0, 0, 0.1);
+  --shadow-popover: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(0, 0, 0, 0.06),
+    0 18px 48px -12px rgba(0, 0, 0, 0.22);
+  --shadow-composer: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 28px -12px rgba(0, 0, 0, 0.16);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light dark;
@@ -58,41 +70,49 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface-window: #191918;
-    --surface-sidebar: rgba(21, 21, 20, 0.74);
-    --surface-main: #1f1f1e;
-    --surface-raised: #262625;
-    --surface-elevated: #232322;
-    --surface-sunken: #171716;
-    --surface-user-bubble: #2a2a28;
-    --surface-code: #212120;
-    --surface-hover: rgba(255, 250, 240, 0.055);
-    --surface-active: rgba(255, 250, 240, 0.09);
+    --accent: #f0b53e;
+    --accent-fg: #221909;
+    --accent-text: #f0b53e;
+    --accent-soft: rgba(240, 181, 62, 0.121);
+    --accent-softer: rgba(240, 181, 62, 0.065);
+    --accent-bubble: rgba(240, 181, 62, 0.143);
+    --accent-ring: rgba(240, 181, 62, 0.5);
+    --accent-knob: #ffffff;
 
-    --border-subtle: rgba(255, 250, 240, 0.075);
-    --border-strong: rgba(255, 250, 240, 0.13);
-    --border-hairline: rgba(255, 250, 240, 0.1);
+    --surface-window: #181818;
+    --surface-sidebar: rgba(24, 24, 24, 0.8);
+    --surface-main: #212121;
+    --surface-raised: #2a2a2a;
+    --surface-elevated: #262626;
+    --surface-sunken: #181818;
+    --text-user-bubble: #ececec;
+    --surface-code: #1c1c1c;
+    --surface-hover: rgba(255, 255, 255, 0.05);
+    --surface-active: rgba(255, 255, 255, 0.08);
 
-    --text-primary: #edece9;
-    --text-secondary: #a6a39d;
-    --text-muted: #7f7c76;
-    --text-faint: #5d5b57;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --border-hairline: rgba(255, 255, 255, 0.1);
+
+    --text-primary: #ececec;
+    --text-secondary: #b4b4b4;
+    --text-muted: #999999;
+    --text-faint: #5a5a5a;
     --success: #3fbf75;
-    --warning: #e0a03a;
+    --warning: #ee8a4f;
     --danger: #f0625d;
 
-    --shadow-raised: 0 0 0 0.5px rgba(255, 250, 240, 0.09), 0 1px 2px rgba(0, 0, 0, 0.3),
+    --shadow-raised: 0 0 0 0.5px rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.3),
       0 8px 24px -8px rgba(0, 0, 0, 0.5);
-    --shadow-popover: 0 0 0 0.5px rgba(255, 250, 240, 0.12), 0 6px 16px rgba(0, 0, 0, 0.35),
+    --shadow-popover: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.35),
       0 24px 56px -12px rgba(0, 0, 0, 0.6);
-    --shadow-composer: 0 0 0 0.5px rgba(255, 250, 240, 0.1), 0 1px 1px rgba(0, 0, 0, 0.2),
-      0 12px 36px -12px rgba(0, 0, 0, 0.6);
-    --shadow-panel: 0 0 0 0.5px rgba(255, 250, 240, 0.08), 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-composer: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.2),
+      0 8px 28px -12px rgba(0, 0, 0, 0.6);
   }
 }
 
 html[data-reduce-transparency="true"] {
-  --surface-sidebar: var(--surface-elevated);
+  --surface-sidebar: var(--surface-window);
 }
 
 @theme inline {
@@ -114,6 +134,10 @@ html[data-reduce-transparency="true"] {
   --color-line-strong: var(--border-strong);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-text: var(--accent-text);
+  --color-accent-ring: var(--accent-ring);
+  --color-accent-knob: var(--accent-knob);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -121,7 +145,6 @@ html[data-reduce-transparency="true"] {
   --shadow-raised: var(--shadow-raised);
   --shadow-popover: var(--shadow-popover);
   --shadow-composer: var(--shadow-composer);
-  --shadow-panel: var(--shadow-panel);
 
   /* Names Streamdown's markup expects. */
   --color-background: var(--surface-main);
@@ -131,7 +154,7 @@ html[data-reduce-transparency="true"] {
   --color-border: var(--border-subtle);
   --color-sidebar: var(--surface-code);
   --color-primary: var(--accent);
-  --color-primary-foreground: #fff;
+  --color-primary-foreground: var(--accent-fg);
   --color-card: var(--surface-raised);
   --color-popover: var(--surface-raised);
 }
@@ -230,12 +253,12 @@ button,
 }
 
 .accent-text {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .accent-ring:focus-visible,
 .focus-ring:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -251,7 +274,7 @@ button,
 /* Text fields: recessed into the raised group, accent focus ring like AppKit. */
 .field {
   background: var(--surface-main);
-  box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 1px rgba(30, 26, 20, 0.04);
+  box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 1px rgba(0, 0, 0, 0.04);
   outline: none;
   transition: box-shadow 150ms var(--ease-out);
 }
@@ -259,16 +282,16 @@ select.field {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 26px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' fill='none' stroke='%239b978f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' fill='none' stroke='%236b6b6b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
 }
 .field:focus {
-  box-shadow: 0 0 0 3.5px var(--accent-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow: 0 0 0 3px var(--accent-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent-text) 60%, transparent);
 }
 @media (prefers-color-scheme: dark) {
   .field {
-    background: rgba(255, 250, 240, 0.05);
+    background: rgba(255, 255, 255, 0.05);
   }
 }
 
@@ -301,9 +324,9 @@ svg.lucide[stroke-width="2"] {
   background: linear-gradient(
       90deg,
       var(--text-muted) 0%,
-      var(--text-muted) 40%,
+      var(--text-muted) 34%,
       var(--text-primary) 50%,
-      var(--text-muted) 60%,
+      var(--text-muted) 66%,
       var(--text-muted) 100%
     )
     0 0 / 200% 100%;
@@ -343,45 +366,6 @@ svg.lucide[stroke-width="2"] {
 }
 
 /* An artifact being written: a ring turning over its icon and a bar running along the card. */
-/* Three dots that breathe while a reply works. */
-.working-dots {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 3px;
-}
-.working-dots > i {
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 999px;
-  background: var(--working);
-  animation: working-dot 1.1s ease-in-out infinite;
-}
-.working-dots > i:nth-child(2) {
-  animation-delay: 0.14s;
-}
-.working-dots > i:nth-child(3) {
-  animation-delay: 0.28s;
-}
-@keyframes working-dot {
-  0%,
-  70%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  35% {
-    opacity: 1;
-    transform: translateY(-2.5px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .working-dots > i {
-    animation: none;
-    opacity: 0.8;
-  }
-}
-
 @keyframes artifact-spin {
   to {
     transform: rotate(360deg);
@@ -414,7 +398,7 @@ svg.lucide[stroke-width="2"] {
   inset: 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, var(--working), transparent);
-  animation: progress-slide 1.4s var(--ease-out) infinite;
+  animation: progress-slide 1.4s linear infinite;
 }
 
 /* A caret at the end of code that is still arriving. */
@@ -432,6 +416,19 @@ svg.lucide[stroke-width="2"] {
   vertical-align: text-bottom;
   background: var(--accent);
   animation: caret-blink 1s steps(1) infinite;
+}
+
+/* IconSwap: the outgoing icon shrinks and blurs away as the incoming one settles. */
+.icon-swap {
+  transition:
+    opacity 150ms var(--ease-out),
+    scale 150ms var(--ease-out),
+    filter 150ms var(--ease-out);
+}
+.icon-swap-hidden {
+  opacity: 0;
+  scale: 0.7;
+  filter: blur(2px);
 }
 
 /* Reduced motion keeps the fade and drops the movement. */
@@ -455,6 +452,15 @@ svg.lucide[stroke-width="2"] {
   .rise-in,
   .drawer-in {
     animation-name: fade-in;
+  }
+  .icon-swap-hidden {
+    scale: none;
+    filter: none;
+  }
+  /* Popovers, menus, tooltips and dialogs keep their fade and lose the grow. */
+  [data-starting-style],
+  [data-ending-style] {
+    scale: none !important;
   }
 }
 
@@ -731,4 +737,11 @@ svg.lucide[stroke-width="2"] {
 
 ::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+
+/* The model's words on the way to an answer, inside the folded work: a size down and quieter. */
+.work-note .prose-chat {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-secondary);
 }

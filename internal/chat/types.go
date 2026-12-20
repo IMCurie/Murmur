@@ -91,4 +91,7 @@ type Config struct {
 	FlushInterval         time.Duration
 	OnRunState            func(domain.ConversationID, domain.RunState)
 	OnConversationChanged func(domain.ConversationID)
+	// OnModelsChanged is told when the run manager learns something about a
+	// provider's models, such as that one of them thinks.
+	OnModelsChanged func(domain.ProviderID)
 }

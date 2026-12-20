@@ -14,7 +14,7 @@ export const codeInputProps = { autoCorrect: "off", autoCapitalize: "none", spel
 /** Full-width inputs inside a GroupBody form. */
 export const formInputClass = "field h-8 w-full rounded-[8px] px-2.5 text-[12.5px] text-fg";
 export const formLabelClass = "block space-y-1 text-[12.5px] text-fg-3";
-export const dangerItemClass = cn(menuItemClass, "text-danger data-[highlighted]:bg-danger");
+export const dangerItemClass = cn(menuItemClass, "text-danger data-[highlighted]:bg-[color-mix(in_srgb,var(--danger)_12%,transparent)]");
 
 /** macOS System Settings building blocks: a page header, and inset groups of hairline-separated rows. */
 export function SettingsHeader({
@@ -62,7 +62,7 @@ export function Group({
 }: {
   title?: string;
   action?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
 }) {
   return (
@@ -73,9 +73,11 @@ export function Group({
           {action}
         </div>
       )}
-      <div className="overflow-hidden rounded-[10px] bg-raised shadow-raised [&>*+*]:shadow-[inset_0_0.5px_0_var(--border-strong)] dark:bg-white/[0.04]">
-        {children}
-      </div>
+      {children && (
+        <div className="overflow-hidden rounded-[12px] bg-raised shadow-[inset_0_0_0_1px_var(--border-subtle)] [&>*+*]:shadow-[inset_0_0.5px_0_var(--border-strong)] dark:bg-white/[0.04]">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -83,8 +85,8 @@ export function Group({
 export function GroupRow({
   icon,
   title,
+  description,
   tags,
-  detail,
   hint,
   children,
   className,
@@ -92,11 +94,12 @@ export function GroupRow({
 }: {
   icon?: ReactNode;
   title: ReactNode;
-  /** Full text of the title and detail, shown on hover since both truncate. */
+  /** A line under the title that says what the setting does. */
+  description?: ReactNode;
+  /** Full text behind the row, shown on hover since the title truncates. */
   hint?: string;
   /** Badges after the title, which keep their width while the title truncates. */
   tags?: ReactNode;
-  detail?: ReactNode;
   children?: ReactNode;
   className?: string;
   "data-testid"?: string;
@@ -110,7 +113,7 @@ export function GroupRow({
           <span className="truncate text-[13px] font-medium text-fg">{title}</span>
           {tags}
         </div>
-        {detail && <div className="truncate text-[11.5px] text-fg-3">{detail}</div>}
+        {description && <p className="mt-0.5 text-[12px] leading-snug text-fg-3">{description}</p>}
       </div>
       {children && <div className="flex shrink-0 items-center gap-1">{children}</div>}
     </div>
@@ -145,6 +148,15 @@ const DOT_COLOR = {
   neutral: "var(--text-faint)",
 } as const;
 
+/** A status light on its own, named for screen readers, for the leading edge of a row. */
+export function StatusDot({ tone, label }: { tone: keyof typeof DOT_COLOR; label: string }) {
+  return (
+    <span role="img" aria-label={label} className="flex h-5 w-5 shrink-0 items-center justify-center">
+      <span className="h-[7px] w-[7px] rounded-full" style={{ background: DOT_COLOR[tone] }} />
+    </span>
+  );
+}
+
 /** A status light with its label, as System Settings shows a service's state. */
 export function StatusText({ tone, children }: { tone: keyof typeof DOT_COLOR; children: ReactNode }) {
   return (
@@ -155,16 +167,17 @@ export function StatusText({ tone, children }: { tone: keyof typeof DOT_COLOR; c
   );
 }
 
-/** A labelled form field with an optional hint or error under it. */
+/** A labelled form field, with an error under it when there is one. */
 export function Field({
   label,
-  hint,
+  action,
   error,
   group,
   children,
 }: {
   label: string;
-  hint?: ReactNode;
+  /** A link or button at the trailing edge of the label, such as "Get a Key". */
+  action?: ReactNode;
   error?: string;
   /** For controls that name themselves (segmented controls, editors): no wrapping <label>. */
   group?: boolean;
@@ -173,9 +186,12 @@ export function Field({
   const Tag = group ? "div" : "label";
   return (
     <Tag className="block min-w-0 space-y-1 text-[12.5px]">
-      <span className="block font-medium text-fg-2">{label}</span>
+      <span className="flex items-center justify-between gap-3">
+        <span className="font-medium text-fg-2">{label}</span>
+        {action}
+      </span>
       {children}
-      {error ? <span className="block text-[11.5px] text-danger">{error}</span> : hint && <span className="block text-[11.5px] text-fg-3">{hint}</span>}
+      {error && <span className="block text-[11.5px] text-danger">{error}</span>}
     </Tag>
   );
 }

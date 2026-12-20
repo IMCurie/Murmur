@@ -13,6 +13,32 @@ import (
 
 var supportedSearchBackends = []string{"tavily", "exa", "brave"}
 
+// accentPresets are the accent names the app draws; web/src/ui/accent.ts
+// holds their colors.
+var accentPresets = []string{"amber", "blue", "green", "pink", "orange", "purple", "black", "system"}
+
+// normalizeAccent lowercases an accent setting and accepts a preset's name, a
+// "#rrggbb" color or empty for the default.
+func normalizeAccent(raw string) (string, error) {
+	accent := strings.ToLower(strings.TrimSpace(raw))
+	if accent == "" || slices.Contains(accentPresets, accent) || isHexColor(accent) {
+		return accent, nil
+	}
+	return "", fmt.Errorf("settings: unsupported accent %q", raw)
+}
+
+func isHexColor(s string) bool {
+	if len(s) != 7 || s[0] != '#' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if !strings.ContainsRune("0123456789abcdef", c) {
+			return false
+		}
+	}
+	return true
+}
+
 type SettingsResponse struct {
 	Settings            domain.AppSettings `json:"settings"`
 	SearchKeyConfigured map[string]bool    `json:"searchKeyConfigured"`
@@ -61,6 +87,12 @@ func (s *SettingsService) Update(ctx context.Context, input UpdateSettingsInput)
 		return SettingsResponse{}, fmt.Errorf("settings: unsupported search backend %q", input.Settings.SearchBackend)
 	}
 
+	accent, err := normalizeAccent(next.Accent)
+	if err != nil {
+		return SettingsResponse{}, err
+	}
+	next.Accent = accent
+
 	if next.DefaultModel != nil {
 		if err := next.DefaultModel.Provider.Validate(); err != nil {
 			return SettingsResponse{}, fmt.Errorf("settings: invalid default model provider: %w", err)
@@ -99,6 +131,7 @@ func (s *SettingsService) Update(ctx context.Context, input UpdateSettingsInput)
 	if err := s.rt.store.SaveAppSettings(ctx, next); err != nil {
 		return SettingsResponse{}, err
 	}
+	s.rt.broadcastSettingsChanged()
 
 	if !slices.Equal(prev.LinkedSkillDirs, next.LinkedSkillDirs) {
 		s.rt.skills.SetLinkedDirs(next.LinkedSkillDirs)

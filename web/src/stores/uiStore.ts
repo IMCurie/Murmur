@@ -33,6 +33,12 @@ export function clampArtifactWidth(width: number, viewport: number, sidebarOpen:
 
 const viewportWidth = () => (typeof window === "undefined" ? Infinity : window.innerWidth);
 
+/**
+ * Whether the sidebar, a usable chat column and the narrowest panel fit side by side.
+ * When they don't, the sidebar gives way to the panel instead of the chat being crushed.
+ */
+const fitsSidebarAndPanel = () => viewportWidth() >= SIDEBAR_WIDTH + MIN_CHAT_WIDTH + ARTIFACT_WIDTH.min;
+
 /** An artifact the model is still writing: its create_artifact or update_artifact input so far. */
 export interface ArtifactDraft {
   toolCallId: string;
@@ -51,6 +57,10 @@ interface UIState {
   artifactOpen: boolean;
   artifactWidth: number;
   activeArtifact: ActiveArtifactTarget | null;
+  /** What the panel shows: the open artifact or app, or the chat's outputs. */
+  panelView: "item" | "outputs";
+  /** The artifact was opened from the outputs, so the panel offers a way back to them. */
+  outputsBack: boolean;
   activeMCPApp: ActiveMCPAppTarget | null;
   /** The artifact being written right now, if any. */
   draft: ArtifactDraft | null;
@@ -69,7 +79,10 @@ interface UIState {
   toggleSidebar: () => void;
   toggleArtifact: () => void;
   setArtifactWidth: (width: number) => void;
-  openArtifact: (target: ActiveArtifactTarget) => void;
+  openArtifact: (target: ActiveArtifactTarget, opts?: { fromOutputs?: boolean }) => void;
+  /** Shows the chat's outputs in the panel, or puts the panel away if they are showing. */
+  toggleOutputs: () => void;
+  openOutputs: () => void;
   openMCPApp: (target: ActiveMCPAppTarget) => void;
   setDraft: (draft: ArtifactDraft | null) => void;
   openDraft: (toolCallId: string, artifact?: ActiveArtifactTarget) => void;
@@ -82,11 +95,18 @@ interface UIState {
   setCommandPaletteOpen: (open: boolean) => void;
 }
 
+/** The panel opened, with the sidebar put away if the window can't hold both beside the chat. */
+function withPanelOpen(s: Pick<UIState, "sidebarOpen">): Pick<UIState, "artifactOpen" | "sidebarOpen"> {
+  return { artifactOpen: true, sidebarOpen: s.sidebarOpen && fitsSidebarAndPanel() };
+}
+
 export const useUIStore = create<UIState>((set) => ({
   sidebarOpen: true,
   artifactOpen: false,
   artifactWidth: ARTIFACT_WIDTH.initial,
   activeArtifact: null,
+  panelView: "item",
+  outputsBack: false,
   activeMCPApp: null,
   draft: null,
   activeDraftId: null,
@@ -97,18 +117,39 @@ export const useUIStore = create<UIState>((set) => ({
   pendingDelete: null,
   commandPaletteOpen: false,
 
-  toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-  toggleArtifact: () => set((s) => ({ artifactOpen: !s.artifactOpen })),
-  setArtifactWidth: (width) => set((s) => ({ artifactWidth: clampArtifactWidth(width, viewportWidth(), s.sidebarOpen) })),
-  openArtifact: (target) => set({ activeArtifact: target, activeMCPApp: null, activeDraftId: null, artifactOpen: true }),
-  openMCPApp: (target) => set({ activeMCPApp: target, activeArtifact: null, activeDraftId: null, artifactOpen: true }),
+  // Asking for the sidebar back in a window too narrow for both puts the panel away.
+  toggleSidebar: () =>
+    set((s) => (!s.sidebarOpen && s.artifactOpen && !fitsSidebarAndPanel() ? { sidebarOpen: true, artifactOpen: false } : { sidebarOpen: !s.sidebarOpen })),
+  toggleArtifact: () => set((s) => (s.artifactOpen ? { artifactOpen: false } : withPanelOpen(s))),
+  // Also runs on every window resize: a window narrowed with the panel open hides the sidebar.
+  setArtifactWidth: (width) =>
+    set((s) => {
+      const sidebarOpen = s.sidebarOpen && (!s.artifactOpen || fitsSidebarAndPanel());
+      return { sidebarOpen, artifactWidth: clampArtifactWidth(width, viewportWidth(), sidebarOpen) };
+    }),
+  openArtifact: (target, opts) =>
+    set((s) => ({
+      activeArtifact: target,
+      activeMCPApp: null,
+      activeDraftId: null,
+      panelView: "item",
+      outputsBack: Boolean(opts?.fromOutputs),
+      ...withPanelOpen(s),
+    })),
+  toggleOutputs: () =>
+    set((s) => (s.artifactOpen && s.panelView === "outputs" ? { artifactOpen: false } : { panelView: "outputs", ...withPanelOpen(s) })),
+  openOutputs: () => set((s) => ({ panelView: "outputs", ...withPanelOpen(s) })),
+  openMCPApp: (target) =>
+    set((s) => ({ activeMCPApp: target, activeArtifact: null, activeDraftId: null, panelView: "item", outputsBack: false, ...withPanelOpen(s) })),
   setDraft: (draft) => set({ draft }),
   openDraft: (toolCallId, artifact) =>
     set((s) => ({
       activeDraftId: toolCallId,
       activeArtifact: artifact ?? s.activeArtifact,
       activeMCPApp: null,
-      artifactOpen: true,
+      panelView: "item",
+      outputsBack: false,
+      ...withPanelOpen(s),
     })),
   reportPreview: ({ artifactId, version, failure }) =>
     set((s) => {

@@ -25,6 +25,10 @@ type ModelsChangedEvent struct {
 
 type SkillsChangedEvent struct{}
 
+// SettingsChangedEvent tells every window that the app settings were saved,
+// so one window picks up what another changed.
+type SettingsChangedEvent struct{}
+
 type UpdateAvailableEvent struct {
 	Version string `json:"version"`
 }
@@ -40,6 +44,7 @@ var (
 	EventMCPStatus           = mygo.NewEvent[MCPStatusEvent]("mcp.status")
 	EventModelsChanged       = mygo.NewEvent[ModelsChangedEvent]("models.changed")
 	EventSkillsChanged       = mygo.NewEvent[SkillsChangedEvent]("skills.changed")
+	EventSettingsChanged     = mygo.NewEvent[SettingsChangedEvent]("settings.changed")
 	EventUpdateAvailable     = mygo.NewEvent[UpdateAvailableEvent]("update.available")
 	EventUIAction            = mygo.NewEvent[UIActionEvent]("ui.action")
 )

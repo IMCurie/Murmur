@@ -1,16 +1,15 @@
 import { Command } from "cmdk";
 import { Check, ChevronDown, Search, Settings2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ModelInfo } from "../../bridge/mygo";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { modelLabel } from "../../ui/format";
 import { Popover, PopoverPopup } from "../../ui/Popover";
 import { ModelIcon, ProviderIcon } from "../../ui/ProviderIcon";
 import { termFilter } from "../../ui/cmdkFilter";
+import { useLastKnown } from "../../ui/lastKnown";
 import { Caps } from "../settings/ModelsTab";
 import { modelKey, pushRecentModel, readRecentModels } from "./recentModels";
-
-const LAST_LABEL_KEY = "murmur.lastModelLabel";
 
 const groupClass =
   "[&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:gap-1.5 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[11.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-3";
@@ -38,11 +37,18 @@ export function ModelPicker({ onManageModels }: { onManageModels: () => void }) 
   const providerName = (providerId: string) => providers.find((p) => p.id === providerId)?.name ?? providerId;
 
   const current = byKey.get(modelKey(selectedModel));
-  const currentLabel = current ? modelLabel(current) : null;
-  useEffect(() => {
-    if (currentLabel) localStorage.setItem(LAST_LABEL_KEY, currentLabel);
-  }, [currentLabel]);
-  const label = currentLabel ?? (loaded ? (all.length ? "Choose a model" : "No models") : (localStorage.getItem(LAST_LABEL_KEY) ?? ""));
+  // The provider is named only when another provider serves a model of the same name.
+  const ambiguous = current ? all.some((m) => m !== current && modelLabel(m) === modelLabel(current)) : false;
+  // Before the models arrive the button shows last visit's model and icon,
+  // so it doesn't grow and rearrange when they come.
+  const shown = useLastKnown(
+    "modelPicker",
+    current
+      ? { label: modelLabel(current), modelId: current.ref.model, kind: kindOf(current.ref.provider), provider: ambiguous ? providerName(current.ref.provider) : "" }
+      : null,
+    loaded,
+  );
+  const label = shown?.label ?? (loaded ? (all.length ? "Choose a model" : "No models") : "");
   const recentModels = recent.map((r) => byKey.get(modelKey(r))).filter((m): m is ModelInfo => Boolean(m));
 
   const choose = (m: ModelInfo) => {
@@ -67,7 +73,7 @@ export function ModelPicker({ onManageModels }: { onManageModels: () => void }) 
           {modelLabel(m)}
         </span>
         <Caps caps={m.caps} />
-        <Check className={key === modelKey(selectedModel) ? "h-3.5 w-3.5 shrink-0 text-accent" : "invisible h-3.5 w-3.5 shrink-0"} />
+        <Check className={key === modelKey(selectedModel) ? "h-3.5 w-3.5 shrink-0 text-accent-text" : "invisible h-3.5 w-3.5 shrink-0"} />
       </Command.Item>
     );
   };
@@ -85,10 +91,10 @@ export function ModelPicker({ onManageModels }: { onManageModels: () => void }) 
         aria-label="Select model"
         className="macos-no-drag focus-ring group flex h-8 min-w-0 max-w-[300px] cursor-default items-center gap-2 rounded-[8px] px-2 text-left transition-colors hover:bg-hover data-[popup-open]:bg-pressed"
       >
-        {current && <ModelIcon modelId={current.ref.model} providerKind={kindOf(current.ref.provider)} className="h-4 w-4" />}
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-[13px] font-semibold tracking-[-0.01em] text-fg">{label}</span>
-          {current && <span className="truncate text-[10.5px] text-fg-3">{providerName(current.ref.provider)}</span>}
+        {shown && <ModelIcon modelId={shown.modelId} providerKind={shown.kind} className="h-4 w-4" />}
+        <span className="truncate text-[13px] font-semibold tracking-[-0.01em] text-fg">
+          {label}
+          {shown?.provider && <span className="ml-1.5 font-normal text-fg-3">{shown.provider}</span>}
         </span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0 text-fg-3" />
       </Popover.Trigger>

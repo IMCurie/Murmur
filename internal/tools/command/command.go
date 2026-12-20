@@ -57,6 +57,10 @@ func (t *Tool) Spec() tools.Spec {
 		InputSchema: json.RawMessage(`{
   "type": "object",
   "properties": {
+    "description": {
+      "type": "string",
+      "description": "What the command does, in at most 10 words and in the user's language, shown to the user in place of the command (e.g. \"Clone the repo and list its files\")"
+    },
     "command": {
       "type": "string",
       "description": "Shell command to execute in the workspace"

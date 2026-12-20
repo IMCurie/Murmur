@@ -24,6 +24,12 @@ import (
 	"github.com/IMCurie/ai-chatbot/internal/tools/websearch"
 )
 
+// mathGuide tells every model how the app shows math. Left to themselves,
+// models write \( \) or bare LaTeX such as ord_{s=1} in plain text, which
+// nothing can tell from prose.
+const mathGuide = "Write mathematics in LaTeX between dollar signs: $E(\\mathbb{Q})$ inline, and $$...$$ on lines of their own for display. " +
+	"Keep every LaTeX command, subscript and superscript inside them, and do not use \\( \\) or \\[ \\]."
+
 type runToolbox struct {
 	registry     *tools.Registry
 	specs        []provider.ToolSpec
@@ -49,7 +55,7 @@ func (m *RunManager) buildToolbox(
 
 	tb := &runToolbox{
 		registry:     reg,
-		systemPrompt: strings.TrimSpace(conv.SystemPrompt),
+		systemPrompt: strings.TrimSpace(strings.TrimSpace(conv.SystemPrompt) + "\n\n" + mathGuide),
 	}
 
 	if opts.WebSearch && modelCaps.NativeWebSearch {

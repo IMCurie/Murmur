@@ -92,7 +92,7 @@ export function SkillsTab() {
           <Menu.Root>
             <Menu.Trigger
               data-testid="skills-add-btn"
-              className="focus-ring macos-no-drag inline-flex h-7 cursor-default items-center gap-1.5 rounded-[7px] bg-accent px-2.5 text-[12.5px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] hover:brightness-[1.06]"
+              className="focus-ring macos-no-drag inline-flex h-7 cursor-default items-center gap-1.5 rounded-[7px] bg-accent px-2.5 text-[12.5px] font-medium text-accent-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.12)] transition-[filter,scale] duration-150 ease-[var(--ease-out)] hover:brightness-[1.06] active:scale-[0.97] active:brightness-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Skill
@@ -142,10 +142,6 @@ export function SkillsTab() {
       {loaded && skills.length === 0 ? (
         <div className="mb-6 flex flex-col items-center gap-2 rounded-[10px] bg-raised px-6 py-8 text-center shadow-raised dark:bg-white/[0.04]">
           <div className="text-[13px] font-medium text-fg">No skills yet</div>
-          <p className="max-w-[380px] text-[12.5px] text-fg-3">
-            Skills teach models how to do specific tasks: write in your style, fill PDFs, follow your team's conventions. Find one on
-            skills.sh, or add any GitHub repository that has a SKILL.md.
-          </p>
           <div className="mt-2 flex gap-2">
             <Button variant="secondary" size="sm" onClick={() => setRemote("github")}>
               Add from GitHub…
@@ -191,14 +187,12 @@ export function SkillsTab() {
                       </Badge>
                     )}
                     {skill.hasScripts && <Badge tone="warning">Scripts</Badge>}
+                    {skill.warnings && skill.warnings.length > 0 && (
+                      <Badge tone="danger" title={skill.warnings.join("\n")}>
+                        {count(skill.warnings.length, "Problem", "Problems")}
+                      </Badge>
+                    )}
                   </>
-                }
-                detail={
-                  skill.warnings && skill.warnings.length > 0 ? (
-                    <span className="text-warning">{skill.warnings.join(" · ")}</span>
-                  ) : (
-                    <span>{skill.description}</span>
-                  )
                 }
               >
                 <RowMenu label={`More actions for ${skill.name}`}>
@@ -249,7 +243,6 @@ export function SkillsTab() {
               hint={dir}
               icon={<FolderOpen className="h-4 w-4 shrink-0 text-fg-3" />}
               title={<span className="font-mono text-[12px] font-normal">{dir}</span>}
-              detail="Skills here are shared with other agents, like Claude Code"
             >
               <Button
                 variant="secondary"

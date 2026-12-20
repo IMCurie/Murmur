@@ -1,5 +1,5 @@
 import { code } from "@streamdown/code";
-import { createMathPlugin } from "@streamdown/math";
+import { createMathPlugin, type MathPlugin } from "@streamdown/math";
 import { mermaid } from "@streamdown/mermaid";
 import { useMemo, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { Streamdown, type Components } from "streamdown";
@@ -7,12 +7,49 @@ import { safeHttpUrl, type PartRendererProps, type SourceURLItem, type TextPartD
 
 const CITATION_PREFIX = "https://citation.local/";
 
-const mathPlugin = createMathPlugin({ singleDollarTextMath: true });
+/**
+ * Commands models write that KaTeX does not know. Without them the whole
+ * formula fails, not just the one symbol.
+ */
+export const MATH_MACROS: Record<string, string> = {
+  "\\Sha": "\\text{Ш}", // the Tate–Shafarevich group
+};
+
+const mathPlugin = withKatexOptions(createMathPlugin({ singleDollarTextMath: true }), { macros: MATH_MACROS });
+
+/** The plugin hands its rehype options to KaTeX as they are, so macros go in beside them. */
+function withKatexOptions(plugin: MathPlugin, extra: Record<string, unknown>): MathPlugin {
+  const [rehype, options] = plugin.rehypePlugin as unknown as [unknown, Record<string, unknown>];
+  return { ...plugin, rehypePlugin: [rehype, { ...options, ...extra }] as unknown as MathPlugin["rehypePlugin"] };
+}
 const streamdownPlugins = {
   code,
   math: mathPlugin,
   mermaid,
 };
+
+/**
+ * Math written as \( \) or \[ \], as many models do, rewritten to the
+ * dollar signs the renderer reads. Code is left as it is, a pair still being
+ * written waits until it closes, and an escaped "\[1\]" stays a bracket.
+ */
+export function normalizeMath(markdown: string): string {
+  if (!markdown.includes("\\(") && !markdown.includes("\\[")) return markdown;
+  const segments = markdown.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return segments
+    .map((segment, index) => {
+      if (index % 2 === 1) return segment;
+      return segment
+        .replace(/\\\[([\s\S]+?)\\\]/g, (whole, body: string, at: number, all: string) => {
+          if (/^\d+$/.test(body)) return whole;
+          // On a line of its own it is a display; inside a sentence it reads inline.
+          const own = (at === 0 || all[at - 1] === "\n") && /^[ \t]*(\n|$)/.test(all.slice(at + whole.length));
+          return own ? `$$\n${body.trim()}\n$$` : `$$${body.trim()}$$`;
+        })
+        .replace(/\\\(([^\n]+?)\\\)/g, (_whole, body: string) => `$${body.trim()}$`);
+    })
+    .join("");
+}
 
 export function injectCitationLinks(markdown: string, sources: SourceURLItem[]): string {
   if (!markdown || sources.length === 0) return markdown;
@@ -43,7 +80,7 @@ function CitationBadge({ index, source }: { index: number; source: SourceURLItem
       rel="noopener noreferrer"
       title={source.title || source.url}
       data-testid={`citation-badge-${index}`}
-      className={`${className} cursor-default transition-colors hover:bg-accent hover:text-white`}
+      className={`${className} cursor-default transition-colors hover:bg-accent hover:text-accent-fg`}
     >
       {index}
     </a>
@@ -56,7 +93,7 @@ function CitationBadge({ index, source }: { index: number; source: SourceURLItem
 
 export function TextPart({ part, ctx }: PartRendererProps<TextPartData>) {
   const processed = useMemo(
-    () => injectCitationLinks(part.text ?? "", ctx.sources),
+    () => injectCitationLinks(normalizeMath(part.text ?? ""), ctx.sources),
     [part.text, ctx.sources],
   );
 
@@ -81,7 +118,7 @@ export function TextPart({ part, ctx }: PartRendererProps<TextPartData>) {
             href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent underline decoration-[color-mix(in_srgb,var(--mygo-accent)_40%,transparent)] underline-offset-2 hover:decoration-current"
+            className="text-accent-text underline decoration-accent-ring underline-offset-2 hover:decoration-current"
           >
             {props.children}
           </a>

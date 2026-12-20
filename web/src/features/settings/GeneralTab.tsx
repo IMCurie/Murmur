@@ -7,6 +7,7 @@ import { Button } from "../../ui/Button";
 import { cn } from "../../ui/cn";
 import { codeInputProps, Group, GroupRow, rowInputClass, rowSelectClass, SettingsHeader } from "../../ui/Settings";
 import { Switch } from "../../ui/Switch";
+import { AccentPicker } from "./AccentPicker";
 
 function encodeModelRef(ref?: ModelRef): string {
   if (!ref) return "";
@@ -33,6 +34,7 @@ export function GeneralTab() {
   const [titleModel, setTitleModel] = useState(encodeModelRef(settings.titleModel));
   const [maxSteps, setMaxSteps] = useState(settings.maxSteps || 20);
   const [runCommandEnabled, setRunCommandEnabled] = useState(settings.runCommandEnabled);
+  const [summarizeThinking, setSummarizeThinking] = useState(settings.summarizeThinking ?? true);
   const [allowedReadPaths, setAllowedReadPaths] = useState<string[]>(settings.allowedReadPaths ?? []);
   const [newPath, setNewPath] = useState("");
   const [saving, setSaving] = useState(false);
@@ -47,6 +49,7 @@ export function GeneralTab() {
           titleModel: decodeModelRef(titleModel),
           maxSteps: Math.max(1, Math.min(100, Number(maxSteps) || 20)),
           runCommandEnabled,
+          summarizeThinking,
           allowedReadPaths,
         },
       });
@@ -75,6 +78,10 @@ export function GeneralTab() {
     <div data-testid="settings-panel-general">
       <SettingsHeader title="General" />
 
+      <Group title="Appearance">
+        <AccentPicker />
+      </Group>
+
       <Group title="Models">
         <GroupRow title="New chats">
           <select
@@ -97,6 +104,9 @@ export function GeneralTab() {
             <option value="">Cheapest enabled model</option>
             {modelOptions}
           </select>
+        </GroupRow>
+        <GroupRow title="Summarize thinking" hint="The chat-title model writes a short line for each stretch of thinking">
+          <Switch checked={summarizeThinking} aria-label="Summarize thinking" onCheckedChange={setSummarizeThinking} />
         </GroupRow>
         <GroupRow title="Max tool steps per turn">
           <input

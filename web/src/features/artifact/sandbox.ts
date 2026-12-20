@@ -85,8 +85,8 @@ const ERROR_BRIDGE_SCRIPT = `<script>
 
 const BASE_STYLES = `<style>
 :root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-body { margin: 0; padding: 16px; color: #1d1d1f; background: #ffffff; line-height: 1.55; }
-@media (prefers-color-scheme: dark) { body { color: #f5f5f7; background: #1c1c1e; } }
+body { margin: 0; padding: 16px; color: #0d0d0d; background: #ffffff; line-height: 1.55; }
+@media (prefers-color-scheme: dark) { body { color: #ececec; background: #212121; } }
 pre, code { font-family: "SF Mono", ui-monospace, monospace; }
 </style>`;
 

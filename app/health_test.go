@@ -32,3 +32,64 @@ func TestSecretsAdapterValidation(t *testing.T) {
 		t.Fatalf("Set oversized = %v, want ErrTooLarge", err)
 	}
 }
+
+type countingKeychain struct {
+	items map[string][]byte
+	reads int
+}
+
+func (k *countingKeychain) Get(key string) ([]byte, error) {
+	k.reads++
+	v, ok := k.items[key]
+	if !ok {
+		return nil, mygo.ErrSecretNotFound
+	}
+	return v, nil
+}
+
+func (k *countingKeychain) Set(key string, value []byte) error {
+	k.items[key] = bytes.Clone(value)
+	return nil
+}
+
+func (k *countingKeychain) Delete(key string) error {
+	delete(k.items, key)
+	return nil
+}
+
+func TestSecretsAdapterReadsEachKeyOnceAndFollowsChanges(t *testing.T) {
+	kc := &countingKeychain{items: map[string][]byte{"provider:openrouter": []byte("sk-1")}}
+	adapter := newSecretsAdapter(kc)
+
+	for range 3 {
+		v, err := adapter.Get("provider:openrouter")
+		if err != nil || string(v) != "sk-1" {
+			t.Fatalf("Get = %q, %v", v, err)
+		}
+	}
+	if kc.reads != 1 {
+		t.Fatalf("the keychain should be read once a launch, got %d reads", kc.reads)
+	}
+
+	v, _ := adapter.Get("provider:openrouter")
+	v[0] = 'X'
+	if again, _ := adapter.Get("provider:openrouter"); string(again) != "sk-1" {
+		t.Fatalf("a caller changing its copy must not change the cache: %q", again)
+	}
+
+	if err := adapter.Set("provider:openrouter", []byte("sk-2")); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := adapter.Get("provider:openrouter"); string(v) != "sk-2" {
+		t.Fatalf("after Set, Get = %q, want sk-2", v)
+	}
+	if err := adapter.Delete("provider:openrouter"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adapter.Get("provider:openrouter"); !errors.Is(err, secrets.ErrNotFound) {
+		t.Fatalf("after Delete, Get err = %v, want ErrNotFound", err)
+	}
+	if has, _ := adapter.Has("search:tavily"); has {
+		t.Fatalf("a key never set is not there")
+	}
+}

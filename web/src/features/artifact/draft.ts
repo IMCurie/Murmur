@@ -67,14 +67,6 @@ export function countLines(text: string): number {
   return n;
 }
 
-export const KIND_LABEL: Record<ArtifactKind, string> = {
-  html: "Web page",
-  react: "React component",
-  svg: "Image",
-  mermaid: "Diagram",
-  markdown: "Document",
-};
-
 /** "Writing · 115 lines", "Applying 3 edits", or "Starting" before any code has arrived. */
 export function draftProgress(draft: Pick<ArtifactDraft, "content" | "edits" | "updating">): string {
   const lines = countLines(draft.content);

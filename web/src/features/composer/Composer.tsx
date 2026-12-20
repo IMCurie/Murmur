@@ -1,11 +1,21 @@
-import { ArrowUp, ChevronDown, FileText, Globe, Lightbulb, Plus, X } from "lucide-react";
+import { ArrowUp, Check, FileText, Globe, Lightbulb, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../bridge/client";
 import type { FilePart, ModelInfo } from "../../bridge/mygo";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { Button } from "../../ui/Button";
-import { Menu, MenuPopup, MenuRadioItem } from "../../ui/Menu";
+import { useLastKnown } from "../../ui/lastKnown";
+import { Menu, MenuPopup } from "../../ui/Menu";
 import { cn } from "../../ui/cn";
+import { Tip } from "../../ui/Tooltip";
+import { EffortMeter, toolButton } from "./toolbar";
+
+const EFFORTS: Record<string, { level: 1 | 2 | 3; label: string; hint: string }> = {
+  low: { level: 1, label: "Low", hint: "Answers right away" },
+  medium: { level: 2, label: "Medium", hint: "Thinks a little first" },
+  high: { level: 3, label: "High", hint: "Thinks longest" },
+};
 
 export interface ComposerSubmitPayload {
   text: string;
@@ -78,6 +88,11 @@ export function Composer({
 
   const canSearch = Boolean(modelInfo?.caps.nativeWebSearch || hasFallbackSearch);
   const canReason = Boolean(modelInfo?.caps.reasoning);
+  // Until settings and models arrive the chips lay out as they did last time, so the
+  // ones after them don't jump right when they appear.
+  const settingsLoaded = useSettingsStore((s) => s.loaded);
+  const showSearch = useLastKnown("composer.search", canSearch, settingsLoaded);
+  const showReason = useLastKnown("composer.reason", canReason, settingsLoaded);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -177,7 +192,6 @@ export function Composer({
   };
 
   const canSend = (text.trim().length > 0 || files.length > 0) && !disabled;
-  const effortLabel: Record<string, string> = { low: "Low", medium: "Medium", high: "High" };
 
   return (
     <div
@@ -188,7 +202,8 @@ export function Composer({
       onDragLeave={() => setDragActive(false)}
       onDrop={(e) => void handleDrop(e)}
       className={cn(
-        "relative rounded-[22px] bg-raised shadow-composer transition-shadow duration-200",
+        // A container: in a narrow window the toolbar's labels give way to their icons.
+        "@container relative rounded-[22px] bg-raised shadow-composer transition-shadow duration-200",
         dragActive && "shadow-[0_0_0_2px_var(--accent),0_10px_32px_-10px_rgba(0,0,0,0.2)]",
       )}
     >
@@ -226,11 +241,11 @@ export function Composer({
         placeholder="Ask anything"
         rows={1}
         disabled={disabled}
-        className="block w-full resize-none bg-transparent px-[18px] pb-1 pt-[15px] text-[15px] leading-[1.55] tracking-[-0.006em] text-fg outline-none placeholder:text-fg-3 disabled:opacity-50"
+        className="block w-full resize-none bg-transparent px-[18px] pb-1 pt-[15px] text-[15px] leading-[1.55] tracking-[-0.006em] text-fg caret-accent outline-none placeholder:text-fg-3 disabled:opacity-50"
       />
 
       <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1.5">
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
@@ -242,40 +257,65 @@ export function Composer({
             <Plus />
           </Button>
 
-          {canSearch && (
-            <button
-              type="button"
-              data-testid="web-search-toggle"
-              aria-pressed={webSearch}
-              onClick={() => setWebSearch((v) => !v)}
-              className={cn(
-                "focus-ring inline-flex h-8 cursor-default items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors duration-150",
-                webSearch ? "bg-accent-soft text-accent" : "text-fg-2 hover:bg-hover hover:text-fg",
-              )}
-            >
-              <Globe className="h-[15px] w-[15px]" />
-              Search
-            </button>
+          {showSearch && (
+            <Tip label={webSearch ? "Web search is on" : "Search the web"}>
+              <button
+                type="button"
+                data-testid="web-search-toggle"
+                aria-label="Search the web"
+                aria-pressed={webSearch}
+                onClick={() => setWebSearch((v) => !v)}
+                className={cn(
+                  toolButton,
+                  "relative w-8",
+                  webSearch ? "text-accent-text hover:bg-hover" : "text-fg-2 hover:bg-hover hover:text-fg",
+                )}
+              >
+                <Globe className="h-[17px] w-[17px]" />
+                {/* On is said twice, by color and by a dot, so it reads without color too. */}
+                {webSearch && <span aria-hidden className="absolute right-[6px] top-[6px] h-1.5 w-1.5 rounded-full bg-accent ring-2 ring-raised" />}
+              </button>
+            </Tip>
           )}
 
-          {canReason && (
+          {showReason && (
             <Menu.Root>
-              <Menu.Trigger
-                data-testid="reasoning-effort-select"
-                aria-label="Reasoning effort"
-                className="focus-ring inline-flex h-8 cursor-default items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium text-fg-2 transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-pressed"
-              >
-                <Lightbulb className="h-[15px] w-[15px]" />
-                <span>Thinking</span>
-                <span className="text-fg-3">{effortLabel[reasoningEffort] ?? reasoningEffort}</span>
-                <ChevronDown className="h-3 w-3 text-fg-3" />
-              </Menu.Trigger>
-              <MenuPopup className="min-w-[180px]">
+              <Tip label={`Thinking: ${EFFORTS[reasoningEffort]?.label ?? reasoningEffort}`}>
+                <Menu.Trigger
+                  data-testid="reasoning-effort-select"
+                  aria-label={`Thinking: ${EFFORTS[reasoningEffort]?.label ?? reasoningEffort}`}
+                  data-state={reasoningEffort === "high" ? "on" : "off"}
+                  className={cn(
+                    toolButton,
+                    "gap-[5px] pl-2 pr-2.5 data-[popup-open]:bg-pressed",
+                    // Thinking hard is the one level that counts as switched on, like Search.
+                    reasoningEffort === "high" ? "text-accent-text hover:bg-hover" : "text-fg-2 hover:bg-hover hover:text-fg",
+                  )}
+                >
+                  <Lightbulb className="h-[17px] w-[17px]" />
+                  <EffortMeter level={EFFORTS[reasoningEffort]?.level ?? 2} on={reasoningEffort === "high"} />
+                </Menu.Trigger>
+              </Tip>
+              <MenuPopup className="w-[232px]">
                 <Menu.RadioGroup value={reasoningEffort} onValueChange={(v) => setReasoningEffort(String(v))}>
-                  {["low", "medium", "high"].map((v) => (
-                    <MenuRadioItem key={v} value={v}>
-                      {effortLabel[v]}
-                    </MenuRadioItem>
+                  {Object.entries(EFFORTS).map(([v, e]) => (
+                    <Menu.RadioItem
+                      key={v}
+                      value={v}
+                      closeOnClick
+                      className="flex cursor-default select-none items-center gap-3 rounded-[7px] px-2.5 py-[7px] outline-none data-[highlighted]:bg-pressed"
+                    >
+                      <span className="flex w-[18px] justify-center text-fg-2">
+                        <EffortMeter level={e.level} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] text-fg">{e.label}</span>
+                        <span className="block text-[12px] text-fg-3">{e.hint}</span>
+                      </span>
+                      <Menu.RadioItemIndicator className="flex items-center text-fg">
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                      </Menu.RadioItemIndicator>
+                    </Menu.RadioItem>
                   ))}
                 </Menu.RadioGroup>
               </MenuPopup>
@@ -291,7 +331,7 @@ export function Composer({
             onClick={onStop}
             title="Stop generating"
             aria-label="Stop generating"
-            className="focus-ring flex h-8 w-8 cursor-default items-center justify-center rounded-full bg-fg text-main transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
+            className="focus-ring flex h-8 w-8 shrink-0 cursor-default items-center justify-center rounded-full bg-accent text-accent-fg transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
           >
             <span className="h-[10px] w-[10px] rounded-[2.5px] bg-current" />
           </button>
@@ -304,8 +344,8 @@ export function Composer({
             title="Send (Return)"
             aria-label="Send message"
             className={cn(
-              "focus-ring flex h-8 w-8 cursor-default items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
-              canSend ? "bg-fg text-main" : "bg-pressed text-fg-4",
+              "focus-ring flex h-8 w-8 shrink-0 cursor-default items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-[var(--ease-out)] active:scale-[0.97]",
+              canSend ? "bg-accent text-accent-fg" : "bg-pressed text-fg-4",
             )}
           >
             <ArrowUp className="h-[17px] w-[17px]" strokeWidth={2.4} />
